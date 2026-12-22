@@ -1,0 +1,2953 @@
+<!DOCTYPE html>
+<html lang="ru" style="background-color: #FBF6EE; color: #3D3126;">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ариша — Уютный менеджер задач</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FBF6EE',
+            card: '#FFFDF9',
+            sand: '#F3E8D8',
+            parchment: '#F7EFE2',
+            cocoa: '#3D3126',
+            cocoaLight: '#7A6855',
+            caramel: '#8C6239',
+            caramelDark: '#6E4B2A',
+            sage: '#5E8C61',
+            sageSoft: '#E5EFE5',
+            coral: '#D97B66',
+            coralSoft: '#FBEAE6',
+            amberWarm: '#D9933B',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            hand: ['Caveat', 'cursive'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html, body {
+      background-color: #FBF6EE !important;
+      color: #3D3126 !important;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    @keyframes owlFloat {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-4px) rotate(0.8deg); }
+    }
+
+    @keyframes owlCelebrate {
+      0% { transform: scale(1) translateY(0); }
+      25% { transform: scale(1.07) translateY(-10px) rotate(-3deg); }
+      55% { transform: scale(1.05) translateY(-6px) rotate(3deg); }
+      80% { transform: scale(1.02) translateY(-2px) rotate(-1deg); }
+      100% { transform: scale(1) translateY(0) rotate(0deg); }
+    }
+
+    @keyframes toastSlide {
+      0% { opacity: 0; transform: translate(-50%, -18px) scale(0.95); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.96); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .owl-idle {
+      animation: owlFloat 4.2s ease-in-out infinite;
+      transform-origin: center bottom;
+    }
+
+    .owl-jump {
+      animation: owlCelebrate 0.75s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .toast-enter {
+      animation: toastSlide 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .pop-in {
+      animation: popIn 0.2s ease-out forwards;
+    }
+
+    .lined-paper {
+      background-image: linear-gradient(to bottom, transparent 35px, rgba(140, 98, 57, 0.08) 36px);
+      background-size: 100% 36px;
+    }
+
+    /* Аккуратный скроллбар */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #FBF6EE;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #DFCBB2;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body style="background-color: #FBF6EE; color: #3D3126; min-height: 100vh;" class="bg-cream text-cocoa antialiased selection:bg-sand">
+
+  <!-- Всплывающее уведомление с похвалой -->
+  <div
+    id="praise-toast"
+    role="status"
+    aria-live="polite"
+    class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden w-[92%] max-w-md rounded-2xl bg-card border-2 border-sage/40 shadow-xl px-4 py-3.5"
+  >
+    <div class="flex items-start gap-3">
+      <div class="w-10 h-10 rounded-2xl bg-sageSoft text-sage flex items-center justify-center text-xl shrink-0">
+        💚
+      </div>
+      <div class="min-w-0 flex-1">
+        <p id="toast-title" class="text-sm font-bold text-cocoa">Ты такая умница! ✨</p>
+        <p id="toast-body" class="text-xs text-cocoaLight mt-0.5 leading-relaxed"></p>
+      </div>
+      <button
+        type="button"
+        data-action="hide-toast"
+        class="text-cocoaLight hover:text-cocoa text-sm px-1.5 py-0.5 rounded-lg cursor-pointer"
+        aria-label="Закрыть"
+      >
+        ✕
+      </button>
+    </div>
+  </div>
+
+  <!-- Основной контейнер приложения -->
+  <div class="max-w-md mx-auto min-h-screen flex flex-col pb-28 px-4 pt-4">
+
+    <!-- Верхняя панель: навигация по дням и Настройки -->
+    <header class="flex items-center justify-between gap-2 mb-3">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <button
+          type="button"
+          data-action="prev-day"
+          class="w-9 h-9 rounded-2xl bg-card border border-sand hover:bg-sand/60 flex items-center justify-center text-cocoa font-semibold shadow-sm shrink-0 cursor-pointer"
+          title="Предыдущий день"
+          aria-label="Предыдущий день"
+        >
+          ‹
+        </button>
+
+        <div class="min-w-0 px-1">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <h1 id="header-date-label" class="text-sm sm:text-base font-bold text-cocoa truncate">
+              Сегодня
+            </h1>
+            <span
+              id="header-today-badge"
+              class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sageSoft text-sage"
+            >
+              Сегодня
+            </span>
+          </div>
+          <p id="header-day-summary" class="text-[11px] text-cocoaLight truncate">
+            Выполнено дел: 0 из 0
+          </p>
+        </div>
+
+        <button
+          type="button"
+          data-action="next-day"
+          class="w-9 h-9 rounded-2xl bg-card border border-sand hover:bg-sand/60 flex items-center justify-center text-cocoa font-semibold shadow-sm shrink-0 cursor-pointer"
+          title="Следующий день"
+          aria-label="Следующий день"
+        >
+          ›
+        </button>
+
+        <button
+          id="btn-jump-today"
+          type="button"
+          data-action="jump-today"
+          class="hidden text-[11px] font-semibold px-2.5 py-1.5 rounded-xl bg-sand/90 hover:bg-sand text-caramelDark shrink-0 cursor-pointer"
+        >
+          Сегодня
+        </button>
+      </div>
+
+      <button
+        type="button"
+        data-action="open-settings"
+        class="w-10 h-10 rounded-2xl bg-card border border-sand hover:bg-sand/60 flex items-center justify-center text-lg shadow-sm shrink-0 cursor-pointer"
+        title="Настройки"
+        aria-label="Настройки"
+      >
+        ⚙️
+      </button>
+    </header>
+
+    <!-- Карточка Совушки -->
+    <section class="rounded-3xl bg-parchment border border-sand shadow-sm p-4 mb-4 relative overflow-hidden">
+      <!-- Декоративная гирлянда сверху -->
+      <svg class="w-full h-6 -mt-2 mb-1 opacity-85" viewBox="0 0 360 28" fill="none" aria-hidden="true">
+        <path d="M0 4 Q 90 22, 180 10 T 360 8" stroke="#A6825E" stroke-width="1.4" fill="none" />
+        <circle cx="48" cy="13" r="3.5" fill="#F2B866" />
+        <circle cx="115" cy="15" r="3.5" fill="#E38B75" />
+        <circle cx="182" cy="10" r="3.5" fill="#8BB58D" />
+        <circle cx="248" cy="14" r="3.5" fill="#F2B866" />
+        <circle cx="312" cy="12" r="3.5" fill="#E38B75" />
+      </svg>
+
+      <!-- Счётчик листочков справа сверху -->
+      <div class="flex justify-end mb-1">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-card border border-sand shadow-sm">
+          <span class="text-sm">🍂</span>
+          <span id="leaf-count" class="text-sm font-bold text-cocoa">0</span>
+        </div>
+      </div>
+
+      <!-- Сцена с акварельной совушкой и табличками -->
+      <div class="relative flex flex-col items-center pt-1 pb-2">
+        <!-- Плашки Настроение и Сытость -->
+        <div class="w-full flex items-start justify-between gap-2 z-10 px-1">
+          <!-- Настроение -->
+          <div class="rounded-2xl bg-card/95 border border-sand shadow-sm px-3 py-2 text-center min-w-[112px]">
+            <div class="flex items-center justify-center gap-1 text-sage text-xs font-hand text-base leading-none">
+              <span>😊</span>
+              <span>Настроение</span>
+            </div>
+            <p id="mood-label" class="text-xs font-bold text-cocoa mt-0.5">Счастлива</p>
+            <div id="mood-hearts" class="flex items-center justify-center gap-0.5 mt-1 text-xs" aria-label="Уровень настроения"></div>
+          </div>
+
+          <!-- Сытость -->
+          <div class="rounded-2xl bg-card/95 border border-sand shadow-sm px-3 py-2 text-center min-w-[112px]">
+            <div class="flex items-center justify-center gap-1 text-sage text-xs font-hand text-base leading-none">
+              <span>🧺</span>
+              <span>Сытость</span>
+            </div>
+            <p id="satiety-label" class="text-xs font-bold text-cocoa mt-0.5">Сытая</p>
+            <div id="satiety-fish" class="flex items-center justify-center gap-0.5 mt-1 text-xs" aria-label="Уровень сытости"></div>
+          </div>
+        </div>
+
+        <!-- Акварельная совушка на веточке с листьями (полностью автономный SVG без внешних картинок) -->
+        <button
+          id="owl-avatar-btn"
+          type="button"
+          data-action="pet-owl"
+          class="owl-idle -mt-3 mb-1 focus:outline-none cursor-pointer group"
+          title="Погладить совушку"
+          aria-label="Погладить совушку"
+        >
+          <svg
+            id="owl-svg"
+            class="w-60 h-52 sm:w-64 sm:h-56 drop-shadow-sm transition-transform group-active:scale-95"
+            viewBox="0 0 340 290"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <radialGradient id="watercolorGlow" cx="50%" cy="48%" r="46%">
+                <stop offset="0%" stop-color="#FFFDF9" stop-opacity="0.95" />
+                <stop offset="75%" stop-color="#F7EFE2" stop-opacity="0.5" />
+                <stop offset="100%" stop-color="#F7EFE2" stop-opacity="0" />
+              </radialGradient>
+              <linearGradient id="branchGrad" x1="55" y1="60" x2="290" y2="230" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#9A724C" />
+                <stop offset="50%" stop-color="#845D3A" />
+                <stop offset="100%" stop-color="#A67E56" />
+              </linearGradient>
+              <linearGradient id="owlBodyGrad" x1="170" y1="70" x2="170" y2="205" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#B98A5E" />
+                <stop offset="55%" stop-color="#A5754B" />
+                <stop offset="100%" stop-color="#8D6039" />
+              </linearGradient>
+              <linearGradient id="bellyGrad" x1="170" y1="138" x2="170" y2="204" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FBF3E6" />
+                <stop offset="100%" stop-color="#EBD8BE" />
+              </linearGradient>
+              <linearGradient id="leafGreen" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#A9BA79" />
+                <stop offset="100%" stop-color="#7B9155" />
+              </linearGradient>
+              <linearGradient id="leafWarm" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#C9BE7A" />
+                <stop offset="100%" stop-color="#98995E" />
+              </linearGradient>
+            </defs>
+
+            <!-- Мягкое акварельное сияние позади -->
+            <circle cx="172" cy="145" r="130" fill="url(#watercolorGlow)" />
+
+            <!-- Ствол и изогнутая веточка (как на иллюстрации) -->
+            <path
+              d="M72 58 C78 108, 72 178, 86 248 L104 242 C96 218, 102 206, 128 212 C175 222, 224 218, 266 184 C272 179, 268 172, 260 175 C220 202, 174 205, 130 194 C105 188, 98 164, 96 122 C94 94, 92 72, 85 56 Z"
+              fill="url(#branchGrad)"
+              stroke="#6D4B2D"
+              stroke-width="1.5"
+              stroke-linejoin="round"
+            />
+            <!-- Текстура коры -->
+            <path d="M81 82 C83 115, 81 148, 85 182" stroke="#6B492C" stroke-width="1.4" stroke-linecap="round" opacity="0.65" />
+            <path d="M89 102 C90 135, 89 165, 94 195" stroke="#B68E67" stroke-width="1.3" stroke-linecap="round" opacity="0.7" />
+            <path d="M124 204 C168 212, 212 208, 250 185" stroke="#6B492C" stroke-width="1.4" stroke-linecap="round" opacity="0.6" />
+            <path d="M76 198 C80 218, 84 234, 91 254" stroke="#7A5636" stroke-width="1.5" stroke-linecap="round" opacity="0.75" />
+
+            <!-- Веточки и листья слева -->
+            <path d="M77 125 L50 112" stroke="#7A5636" stroke-width="2" stroke-linecap="round" />
+            <path d="M52 113 C34 102, 26 105, 22 114 C32 121, 44 120, 52 113 Z" fill="url(#leafGreen)" stroke="#687A45" stroke-width="1" />
+            <path d="M56 112 C48 96, 52 85, 61 81 C67 91, 64 103, 56 112 Z" fill="url(#leafWarm)" stroke="#7B7E4A" stroke-width="1" />
+            <path d="M75 150 L54 156" stroke="#7A5636" stroke-width="1.8" stroke-linecap="round" />
+            <path d="M55 156 C39 152, 31 158, 30 167 C41 169, 50 164, 55 156 Z" fill="url(#leafGreen)" stroke="#687A45" stroke-width="1" />
+            <path d="M93 92 L110 78" stroke="#7A5636" stroke-width="1.8" stroke-linecap="round" />
+            <path d="M109 79 C112 65, 121 59, 129 61 C126 71, 118 77, 109 79 Z" fill="url(#leafWarm)" stroke="#7B7E4A" stroke-width="1" />
+
+            <!-- Листья снизу под веткой -->
+            <path d="M138 213 L127 230" stroke="#7A5636" stroke-width="1.8" stroke-linecap="round" />
+            <path d="M128 229 C116 235, 113 245, 118 253 C128 249, 132 239, 128 229 Z" fill="url(#leafGreen)" stroke="#687A45" stroke-width="1" />
+            <path d="M132 227 C134 239, 142 246, 151 245 C150 235, 142 228, 132 227 Z" fill="url(#leafWarm)" stroke="#7B7E4A" stroke-width="1" />
+
+            <!-- Веточка с листьями справа -->
+            <path d="M258 178 C275 162, 286 144, 294 124" stroke="#7A5636" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M266 170 C266 154, 273 144, 282 142 C283 153, 276 164, 266 170 Z" fill="url(#leafGreen)" stroke="#687A45" stroke-width="1" />
+            <path d="M278 154 C289 148, 302 150, 309 157 C300 164, 288 162, 278 154 Z" fill="url(#leafWarm)" stroke="#7B7E4A" stroke-width="1" />
+            <path d="M287 138 C282 123, 287 111, 295 106 C301 116, 297 129, 287 138 Z" fill="url(#leafGreen)" stroke="#687A45" stroke-width="1" />
+            <path d="M293 126 C303 117, 315 117, 322 123 C314 131, 302 131, 293 126 Z" fill="url(#leafGreen)" stroke="#687A45" stroke-width="1" />
+            <path d="M242 195 C254 198, 265 205, 268 214 C257 215, 247 207, 242 195 Z" fill="url(#leafWarm)" stroke="#7B7E4A" stroke-width="1" />
+
+            <!-- Хвостик совушки под веткой -->
+            <path d="M162 213 L158 232 L171 229 L183 233 L180 213 Z" fill="#8C6239" stroke="#6B492C" stroke-width="1.2" stroke-linejoin="round" />
+
+            <!-- Крылышки -->
+            <path
+              d="M126 136 C108 148, 105 178, 118 194 C126 196, 134 185, 136 168 Z"
+              fill="#976840"
+              stroke="#6E4B2C"
+              stroke-width="1.4"
+            />
+            <path
+              d="M214 136 C232 148, 235 178, 222 194 C214 196, 206 185, 204 168 Z"
+              fill="#976840"
+              stroke="#6E4B2C"
+              stroke-width="1.4"
+            />
+            <!-- Штрихи перьев на крыльях -->
+            <path d="M116 162 Q122 166 126 161 M114 175 Q121 179 126 174" stroke="#6E4B2C" stroke-width="1.2" stroke-linecap="round" opacity="0.65" />
+            <path d="M224 162 Q218 166 214 161 M226 175 Q219 179 214 174" stroke="#6E4B2C" stroke-width="1.2" stroke-linecap="round" opacity="0.65" />
+
+            <!-- Тельце совушки -->
+            <ellipse cx="170" cy="166" rx="45" ry="40" fill="url(#owlBodyGrad)" stroke="#6E4B2C" stroke-width="1.4" />
+
+            <!-- Пушистый светлый животик -->
+            <ellipse cx="170" cy="171" rx="33" ry="31" fill="url(#bellyGrad)" />
+            <!-- Маленькие сердечки-пёрышки на животике -->
+            <path d="M156 156 L159 160 L162 156 M168 154 L171 158 L174 154 M180 156 L183 160 L186 156" stroke="#B68B63" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M152 169 L155 173 L158 169 M167 168 L170 172 L173 168 M182 169 L185 173 L188 169" stroke="#B68B63" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M159 182 L162 186 L165 182 M175 182 L178 186 L181 182" stroke="#B68B63" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+
+            <!-- Голова совушки и ушки-пёрышки -->
+            <path
+              d="M123 108 C117 92, 122 76, 130 62 C137 69, 143 75, 148 79 C162 75, 178 75, 192 79 C197 75, 203 69, 210 62 C218 76, 223 92, 217 108 C221 124, 212 142, 170 144 C128 142, 119 124, 123 108 Z"
+              fill="url(#owlBodyGrad)"
+              stroke="#6E4B2C"
+              stroke-width="1.5"
+              stroke-linejoin="round"
+            />
+            <!-- Текстура пёрышек на лбу -->
+            <path d="M156 85 L159 89 L162 85 M168 83 L171 87 L174 83 M180 85 L183 89 L186 85" stroke="#7A5230" stroke-width="1.3" stroke-linecap="round" />
+
+            <!-- Лицевой диск (сердечком) -->
+            <path
+              d="M170 100 C158 88, 132 91, 129 113 C127 131, 148 141, 170 141 C192 141, 213 131, 211 113 C208 91, 182 88, 170 100 Z"
+              fill="#FAF1E3"
+              stroke="#D8BFA0"
+              stroke-width="1.3"
+            />
+
+            <!-- Нежный румянец на щёчках -->
+            <ellipse cx="139" cy="124" rx="8.5" ry="5.5" fill="#F2AFA1" opacity="0.65" />
+            <ellipse cx="201" cy="124" rx="8.5" ry="5.5" fill="#F2AFA1" opacity="0.65" />
+
+            <!-- Огромные милые глазки с бликами и ресничками -->
+            <g>
+              <!-- Левый глаз -->
+              <circle cx="151" cy="113" r="12.5" fill="#2A2019" />
+              <circle cx="147" cy="109" r="4.2" fill="#FFFFFF" />
+              <circle cx="155" cy="116" r="1.8" fill="#FFFFFF" opacity="0.9" />
+              <path d="M139 109 L135 106 M141 105 L138 101" stroke="#2A2019" stroke-width="1.5" stroke-linecap="round" />
+
+              <!-- Правый глаз -->
+              <circle cx="189" cy="113" r="12.5" fill="#2A2019" />
+              <circle cx="185" cy="109" r="4.2" fill="#FFFFFF" />
+              <circle cx="193" cy="116" r="1.8" fill="#FFFFFF" opacity="0.9" />
+              <path d="M201 109 L205 106 M199 105 L202 101" stroke="#2A2019" stroke-width="1.5" stroke-linecap="round" />
+            </g>
+
+            <!-- Бровки -->
+            <path d="M144 97 Q151 94 157 98" stroke="#8C6239" stroke-width="1.5" stroke-linecap="round" fill="none" />
+            <path d="M183 98 Q189 94 196 97" stroke="#8C6239" stroke-width="1.5" stroke-linecap="round" fill="none" />
+
+            <!-- Маленький золотистый клювик -->
+            <path
+              d="M165 117 Q170 114 175 117 L170 126 Z"
+              fill="#E7A642"
+              stroke="#9C6821"
+              stroke-width="1.2"
+              stroke-linejoin="round"
+            />
+
+            <!-- Лапки-коготки на веточке -->
+            <g fill="#E2A44B" stroke="#8C5D22" stroke-width="1.1">
+              <ellipse cx="155" cy="201" rx="3.2" ry="5" />
+              <ellipse cx="161" cy="202" rx="3.2" ry="5" />
+              <ellipse cx="167" cy="201" rx="3.2" ry="5" />
+
+              <ellipse cx="177" cy="201" rx="3.2" ry="5" />
+              <ellipse cx="183" cy="202" rx="3.2" ry="5" />
+              <ellipse cx="189" cy="201" rx="3.2" ry="5" />
+            </g>
+          </svg>
+        </button>
+
+        <!-- Кнопка Покормить -->
+        <button
+          type="button"
+          data-action="feed-owl"
+          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-card hover:bg-sand/70 active:scale-95 border border-sand shadow-sm text-sm font-bold text-cocoa transition cursor-pointer"
+        >
+          <span>🧺</span>
+          <span>Покормить</span>
+          <span
+            id="treats-count"
+            class="ml-0.5 px-2 py-0.5 rounded-full bg-sand text-caramelDark text-xs font-bold"
+          >
+            1
+          </span>
+        </button>
+      </div>
+
+      <!-- Речевое облачко совушки -->
+      <div class="mt-3 rounded-2xl bg-card border border-sand px-4 py-3 shadow-sm relative">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <!-- Отображение имени + кнопка быстрого переименования -->
+          <div id="owl-name-display-row" class="flex items-center gap-1.5">
+            <span id="owl-name-label" class="font-hand text-xl font-bold text-caramel">Совушка</span>
+            <button
+              type="button"
+              data-action="start-inline-rename"
+              class="text-xs px-1.5 py-0.5 rounded-lg hover:bg-sand text-cocoaLight hover:text-cocoa cursor-pointer"
+              title="Переименовать совушку"
+              aria-label="Переименовать совушку"
+            >
+              ✏️
+            </button>
+          </div>
+
+          <!-- Инлайн-форма переименования -->
+          <form id="inline-rename-form" class="hidden flex items-center gap-1.5 w-full">
+            <input
+              id="inline-rename-input"
+              type="text"
+              maxlength="24"
+              placeholder="Имя совушки..."
+              class="flex-1 min-w-0 rounded-xl bg-cream border border-sand px-2.5 py-1 text-xs font-semibold text-cocoa focus:outline-none focus:border-caramel"
+            />
+            <button
+              type="submit"
+              class="px-2.5 py-1 rounded-xl bg-sage text-white text-xs font-semibold cursor-pointer"
+            >
+              OK
+            </button>
+            <button
+              type="button"
+              data-action="cancel-inline-rename"
+              class="px-2 py-1 rounded-xl bg-sand text-cocoaLight text-xs cursor-pointer"
+            >
+              ✕
+            </button>
+          </form>
+        </div>
+
+        <p id="owl-speech-text" class="text-sm text-cocoa leading-relaxed">
+          Привет! Я Совушка. Добавь своё первое дело, и я буду радоваться каждому твоему шагу — умница!
+        </p>
+      </div>
+    </section>
+
+    <!-- Карточка задач выбранного дня -->
+    <main class="rounded-3xl bg-card border border-sand shadow-sm p-4 lined-paper">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 id="tasks-card-heading" class="text-lg font-bold text-cocoa">Сегодня</h2>
+          <p id="tasks-card-subheading" class="text-xs text-cocoaLight">Твой уютный список дел</p>
+        </div>
+        <button
+          type="button"
+          data-action="open-task-modal"
+          class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sand hover:bg-caramel/15 text-caramelDark text-xs font-bold cursor-pointer"
+          title="Создать дело с наградой"
+        >
+          <span>🎁</span>
+          <span>С наградой</span>
+        </button>
+      </div>
+
+      <!-- Быстрое добавление дела -->
+      <form id="quick-add-form" class="flex items-center gap-2 mb-3">
+        <input
+          id="quick-task-input"
+          type="text"
+          maxlength="120"
+          placeholder="Вписать новое дело..."
+          class="flex-1 min-w-0 rounded-2xl bg-cream border border-sand px-3.5 py-2.5 text-sm text-cocoa placeholder:text-cocoaLight/70 focus:outline-none focus:border-caramel"
+        />
+        <button
+          type="submit"
+          class="px-3.5 py-2.5 rounded-2xl bg-caramel hover:bg-caramelDark text-white text-xs font-bold shadow-sm shrink-0 cursor-pointer"
+        >
+          + Дело
+        </button>
+      </form>
+
+      <!-- Активные (невыполненные) задачи дня -->
+      <ul id="active-task-list" class="space-y-2" role="list"></ul>
+
+      <!-- Пустое состояние / плашка «Всё сделано!» -->
+      <div
+        id="day-empty-banner"
+        class="rounded-2xl bg-sageSoft/70 border border-sage/20 px-4 py-4 text-center my-2"
+      >
+        <p id="day-banner-title" class="text-sm font-bold text-cocoa">
+          Пока нет запланированных дел
+        </p>
+        <p id="day-banner-sub" class="text-xs text-cocoaLight mt-1">
+          Впиши любое маленькое дело выше — за каждое я похвалю тебя!
+        </p>
+      </div>
+
+      <!-- Кнопки управления выполненными и удалёнными задачами -->
+      <div class="mt-3 pt-2.5 border-t border-sand flex items-center justify-between gap-2 flex-wrap">
+        <button
+          id="toggle-completed-btn"
+          type="button"
+          data-action="toggle-completed-list"
+          class="text-xs font-semibold text-caramel hover:underline cursor-pointer"
+        >
+          Показать сделанное (0)
+        </button>
+
+        <button
+          id="toggle-deleted-btn"
+          type="button"
+          data-action="toggle-deleted-panel"
+          class="text-xs font-semibold text-cocoaLight hover:text-cocoa hover:underline cursor-pointer"
+        >
+          Удалённые (0)
+        </button>
+      </div>
+
+      <!-- Список выполненных задач за выбранный день -->
+      <div id="completed-section" class="hidden mt-3 space-y-2 pop-in">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-sage">Выполненные дела</p>
+        <ul id="completed-task-list" class="space-y-2" role="list"></ul>
+      </div>
+
+      <!-- Архив удалённых задач + История удалённых навсегда -->
+      <div id="deleted-section" class="hidden mt-4 rounded-2xl bg-parchment border border-sand p-3 space-y-3 pop-in">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <p class="text-xs font-bold text-cocoa">
+            🗑️ Удалённые задачи (<span id="deleted-count-label">0</span>)
+          </p>
+          <button
+            id="toggle-hidden-deleted-btn"
+            type="button"
+            data-action="toggle-hidden-deleted"
+            class="text-[11px] font-semibold text-caramel hover:underline cursor-pointer"
+          >
+            Показать скрытые (0)
+          </button>
+        </div>
+
+        <p id="deleted-empty-hint" class="hidden text-[11px] text-cocoaLight text-center py-1">
+          Нет видимых удалённых задач. Нажми «Показать скрытые», чтобы увидеть скрытые элементы.
+        </p>
+
+        <ul id="deleted-task-list" class="space-y-2" role="list"></ul>
+
+        <!-- История задач, удалённых навсегда (с возможностью восстановить любую) -->
+        <div class="pt-2.5 border-t border-sand space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-cocoaLight">
+              🕰️ Удалённые навсегда (<span id="perm-deleted-count-label">0</span>)
+            </span>
+            <button
+              id="toggle-perm-deleted-btn"
+              type="button"
+              data-action="toggle-perm-deleted-panel"
+              class="text-[11px] font-semibold text-coral hover:underline cursor-pointer"
+            >
+              Показать историю (0)
+            </button>
+          </div>
+
+          <div id="perm-deleted-section" class="hidden space-y-2 pop-in">
+            <p class="text-[10px] text-cocoaLight leading-relaxed">
+              Здесь бережно хранятся дела, удалённые навсегда — ты всегда можешь вспомнить их и вернуть обратно.
+            </p>
+            <p id="perm-deleted-empty-hint" class="hidden text-[11px] text-cocoaLight text-center py-1">
+              История удалённых навсегда задач пока пуста.
+            </p>
+            <ul id="perm-deleted-task-list" class="space-y-2" role="list"></ul>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Нижняя панель навигации -->
+  <nav
+    aria-label="Основная навигация"
+    class="fixed bottom-0 inset-x-0 z-30 bg-parchment/95 backdrop-blur-md border-t border-sand shadow-lg"
+  >
+    <div class="max-w-md mx-auto px-3 py-2 flex items-center justify-between gap-1">
+      <button
+        type="button"
+        data-tab="mail"
+        class="nav-tab flex-1 flex flex-col items-center py-1 rounded-2xl text-cocoa cursor-pointer"
+      >
+        <span class="text-xl leading-none">💌</span>
+        <span class="font-hand text-base font-bold mt-0.5 leading-none">Почта</span>
+      </button>
+
+      <button
+        type="button"
+        data-tab="calendar"
+        class="nav-tab flex-1 flex flex-col items-center py-1 rounded-2xl text-cocoa cursor-pointer"
+      >
+        <span class="text-xl leading-none">📅</span>
+        <span class="font-hand text-base font-bold mt-0.5 leading-none">Календарь</span>
+      </button>
+
+      <button
+        type="button"
+        data-tab="lists"
+        class="nav-tab flex-1 flex flex-col items-center py-1 rounded-2xl text-cocoa cursor-pointer"
+      >
+        <span class="text-xl leading-none">📚</span>
+        <span class="font-hand text-base font-bold mt-0.5 leading-none">Списки</span>
+      </button>
+
+      <button
+        type="button"
+        data-tab="goals"
+        class="nav-tab flex-1 flex flex-col items-center py-1 rounded-2xl text-cocoa cursor-pointer"
+      >
+        <span class="text-xl leading-none">🌠</span>
+        <span class="font-hand text-base font-bold mt-0.5 leading-none">Цели</span>
+      </button>
+
+      <button
+        type="button"
+        data-action="open-task-modal"
+        class="w-12 h-12 rounded-full bg-amberWarm hover:bg-caramel text-white text-2xl font-bold shadow-md flex items-center justify-center shrink-0 ml-1 active:scale-95 transition cursor-pointer"
+        title="Добавить дело"
+        aria-label="Добавить дело"
+      >
+        +
+      </button>
+    </div>
+  </nav>
+
+  <!-- Выдвижная панель вкладок (Почта / Календарь / Списки / Цели) -->
+  <div
+    id="tab-drawer-backdrop"
+    class="fixed inset-0 z-40 hidden bg-cocoa/35 backdrop-blur-[1px] flex items-end justify-center"
+  >
+    <div class="w-full max-w-md max-h-[84vh] rounded-t-3xl bg-cream border-t-2 border-sand shadow-2xl flex flex-col overflow-hidden pop-in">
+      <div class="flex items-center justify-between px-5 py-3.5 bg-parchment border-b border-sand">
+        <h2 id="tab-drawer-title" class="text-base font-bold text-cocoa">Раздел</h2>
+        <button
+          type="button"
+          data-action="close-tab-drawer"
+          class="w-8 h-8 rounded-full bg-card border border-sand text-cocoaLight hover:text-cocoa flex items-center justify-center text-sm cursor-pointer"
+          aria-label="Закрыть раздел"
+        >
+          ✕
+        </button>
+      </div>
+      <div id="tab-drawer-content" class="p-4 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- Модальное окно создания / редактирования задачи и награды за дело -->
+  <div
+    id="task-modal-backdrop"
+    class="fixed inset-0 z-50 hidden bg-cocoa/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+  >
+    <div class="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl bg-card border border-sand shadow-2xl p-5 pop-in">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="task-modal-title" class="text-base font-bold text-cocoa">Новое дело</h2>
+        <button
+          type="button"
+          data-action="close-task-modal"
+          class="w-8 h-8 rounded-full bg-sand/70 text-cocoaLight hover:text-cocoa flex items-center justify-center text-sm cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <form id="task-editor-form" class="space-y-3.5">
+        <input id="edit-task-id" type="hidden" />
+
+        <div>
+          <label for="edit-task-title" class="block text-xs font-bold text-cocoa mb-1">Название дела *</label>
+          <input
+            id="edit-task-title"
+            type="text"
+            required
+            maxlength="120"
+            placeholder="Например: Выпить чашку тёплого чая"
+            class="w-full rounded-2xl bg-cream border border-sand px-3.5 py-2.5 text-sm text-cocoa focus:outline-none focus:border-caramel"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="edit-task-date" class="block text-xs font-bold text-cocoa mb-1">Дата</label>
+            <input
+              id="edit-task-date"
+              type="date"
+              class="w-full rounded-2xl bg-cream border border-sand px-3 py-2 text-xs text-cocoa focus:outline-none focus:border-caramel"
+            />
+          </div>
+
+          <div>
+            <label for="edit-task-category" class="block text-xs font-bold text-cocoa mb-1">Категория</label>
+            <select
+              id="edit-task-category"
+              class="w-full rounded-2xl bg-cream border border-sand px-3 py-2 text-xs text-cocoa focus:outline-none focus:border-caramel"
+            >
+              <option value="">Без категории</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Быстрый выбор из сохранённых шаблонов наград -->
+        <div id="task-reward-presets-box" class="hidden">
+          <p class="text-xs font-bold text-cocoa mb-1.5">Быстрый шаблон награды</p>
+          <div id="task-reward-presets-list" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Редактор награды за конкретное дело -->
+        <div class="rounded-2xl bg-parchment border border-sand p-3 space-y-2.5">
+          <p class="text-xs font-bold text-caramel">🎁 Награда за выполнение дела</p>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="edit-task-leaves" class="block text-[11px] font-semibold text-cocoaLight mb-1">
+                Листочки 🍂
+              </label>
+              <input
+                id="edit-task-leaves"
+                type="number"
+                min="1"
+                max="20"
+                value="1"
+                class="w-full rounded-xl bg-card border border-sand px-3 py-1.5 text-xs font-bold text-cocoa"
+              />
+            </div>
+
+            <div>
+              <label for="edit-task-snacks" class="block text-[11px] font-semibold text-cocoaLight mb-1">
+                Лакомства совушке 🧺
+              </label>
+              <input
+                id="edit-task-snacks"
+                type="number"
+                min="0"
+                max="10"
+                value="1"
+                class="w-full rounded-xl bg-card border border-sand px-3 py-1.5 text-xs font-bold text-cocoa"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="edit-task-reward-text" class="block text-[11px] font-semibold text-cocoaLight mb-1">
+              Личная награда для себя (необязательно)
+            </label>
+            <input
+              id="edit-task-reward-text"
+              type="text"
+              maxlength="80"
+              placeholder="Например: 15 минут отдыха с какао"
+              class="w-full rounded-xl bg-card border border-sand px-3 py-1.5 text-xs text-cocoa"
+            />
+          </div>
+
+          <div>
+            <label for="edit-task-praise" class="block text-[11px] font-semibold text-cocoaLight mb-1">
+              Особая фраза похвалы от совушки (необязательно)
+            </label>
+            <input
+              id="edit-task-praise"
+              type="text"
+              maxlength="110"
+              placeholder="Например: Ты справилась просто блестяще, умница!"
+              class="w-full rounded-xl bg-card border border-sand px-3 py-1.5 text-xs text-cocoa"
+            />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button
+            type="button"
+            data-action="close-task-modal"
+            class="px-4 py-2 rounded-2xl bg-sand text-cocoaLight text-xs font-semibold cursor-pointer"
+          >
+            Отмена
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2 rounded-2xl bg-caramel hover:bg-caramelDark text-white text-xs font-bold shadow-sm cursor-pointer"
+          >
+            Сохранить дело
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно Настроек (Имя совушки, Категории, Награды, Шаблоны заполнения, Экспорт/Импорт/Сброс) -->
+  <div
+    id="settings-modal-backdrop"
+    class="fixed inset-0 z-50 hidden bg-cocoa/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+  >
+    <div class="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl bg-cream border border-sand shadow-2xl p-5 space-y-4 pop-in">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-cocoa">⚙️ Настройки</h2>
+        <button
+          type="button"
+          data-action="close-settings"
+          class="w-8 h-8 rounded-full bg-sand text-cocoaLight hover:text-cocoa flex items-center justify-center text-sm cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- 1. Настройки совушки -->
+      <section class="rounded-2xl bg-card border border-sand p-3.5 space-y-2.5">
+        <h3 class="text-xs font-bold text-caramel uppercase tracking-wider">🦉 Настройки совушки</h3>
+        <form id="settings-owl-form" class="flex items-center gap-2">
+          <input
+            id="settings-owl-name-input"
+            type="text"
+            maxlength="24"
+            placeholder="Имя совушки"
+            class="flex-1 min-w-0 rounded-xl bg-cream border border-sand px-3 py-2 text-xs font-semibold text-cocoa focus:outline-none focus:border-caramel"
+          />
+          <button
+            type="submit"
+            class="px-3.5 py-2 rounded-xl bg-caramel text-white text-xs font-bold shrink-0 cursor-pointer"
+          >
+            Сохранить
+          </button>
+        </form>
+      </section>
+
+      <!-- 2. Редактор категорий дел -->
+      <section class="rounded-2xl bg-card border border-sand p-3.5 space-y-2.5">
+        <h3 class="text-xs font-bold text-caramel uppercase tracking-wider">📚 Редактор категорий дел</h3>
+        <form id="category-form" class="space-y-2">
+          <input id="edit-cat-id" type="hidden" />
+          <div class="flex items-center gap-2">
+            <input
+              id="edit-cat-icon"
+              type="text"
+              maxlength="4"
+              value="🌿"
+              class="w-12 text-center rounded-xl bg-cream border border-sand py-1.5 text-sm"
+              title="Иконка категории"
+            />
+            <input
+              id="edit-cat-name"
+              type="text"
+              maxlength="32"
+              placeholder="Название категории..."
+              class="flex-1 min-w-0 rounded-xl bg-cream border border-sand px-3 py-1.5 text-xs text-cocoa"
+            />
+            <select
+              id="edit-cat-color"
+              class="rounded-xl bg-cream border border-sand px-2 py-1.5 text-xs text-cocoa"
+              title="Цвет"
+            >
+              <option value="sage">Зелёный</option>
+              <option value="sand">Бежевый</option>
+              <option value="coral">Коралл</option>
+              <option value="amber">Янтарь</option>
+              <option value="sky">Небесный</option>
+              <option value="lavender">Лаванда</option>
+            </select>
+          </div>
+          <div class="flex items-center justify-end gap-2">
+            <button
+              id="cancel-cat-edit-btn"
+              type="button"
+              data-action="reset-category-form"
+              class="hidden px-3 py-1.5 rounded-xl bg-sand text-cocoaLight text-xs cursor-pointer"
+            >
+              Отмена
+            </button>
+            <button
+              id="save-cat-btn"
+              type="submit"
+              class="px-3.5 py-1.5 rounded-xl bg-sage text-white text-xs font-bold cursor-pointer"
+            >
+              + Добавить категорию
+            </button>
+          </div>
+        </form>
+        <ul id="settings-categories-list" class="space-y-1.5 pt-1"></ul>
+      </section>
+
+      <!-- 3. Редактор шаблонов наград -->
+      <section class="rounded-2xl bg-card border border-sand p-3.5 space-y-2.5">
+        <h3 class="text-xs font-bold text-caramel uppercase tracking-wider">🎁 Редактор шаблонов наград</h3>
+        <form id="reward-template-form" class="space-y-2">
+          <input id="edit-rt-id" type="hidden" />
+          <div class="flex items-center gap-2">
+            <input
+              id="edit-rt-icon"
+              type="text"
+              maxlength="4"
+              value="☕"
+              class="w-12 text-center rounded-xl bg-cream border border-sand py-1.5 text-sm"
+            />
+            <input
+              id="edit-rt-title"
+              type="text"
+              maxlength="60"
+              placeholder="Название награды (напр. Чашка какао)"
+              class="flex-1 min-w-0 rounded-xl bg-cream border border-sand px-3 py-1.5 text-xs text-cocoa"
+            />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input
+              id="edit-rt-leaves"
+              type="number"
+              min="1"
+              max="20"
+              value="2"
+              placeholder="Листочки"
+              class="rounded-xl bg-cream border border-sand px-3 py-1.5 text-xs text-cocoa"
+            />
+            <input
+              id="edit-rt-snacks"
+              type="number"
+              min="0"
+              max="10"
+              value="1"
+              placeholder="Лакомства"
+              class="rounded-xl bg-cream border border-sand px-3 py-1.5 text-xs text-cocoa"
+            />
+          </div>
+          <input
+            id="edit-rt-praise"
+            type="text"
+            maxlength="100"
+            placeholder="Фраза похвалы (необязательно)"
+            class="w-full rounded-xl bg-cream border border-sand px-3 py-1.5 text-xs text-cocoa"
+          />
+          <div class="flex items-center justify-end gap-2">
+            <button
+              id="cancel-rt-edit-btn"
+              type="button"
+              data-action="reset-rt-form"
+              class="hidden px-3 py-1.5 rounded-xl bg-sand text-cocoaLight text-xs cursor-pointer"
+            >
+              Отмена
+            </button>
+            <button
+              id="save-rt-btn"
+              type="submit"
+              class="px-3.5 py-1.5 rounded-xl bg-sage text-white text-xs font-bold cursor-pointer"
+            >
+              + Добавить шаблон награды
+            </button>
+          </div>
+        </form>
+        <ul id="settings-rt-list" class="space-y-1.5 pt-1"></ul>
+      </section>
+
+      <!-- 4. Примерные шаблоны заполнения -->
+      <section class="rounded-2xl bg-card border border-sand p-3.5 space-y-2">
+        <h3 class="text-xs font-bold text-caramel uppercase tracking-wider">✨ Примерные шаблоны заполнения</h3>
+        <p class="text-[11px] text-cocoaLight leading-relaxed">
+          Если хочется быстро наполнить приложение уютными идеями, нажми любую кнопку ниже:
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+          <button
+            type="button"
+            data-action="seed-sample-tasks"
+            class="px-3 py-2 rounded-xl bg-parchment hover:bg-sand border border-sand text-left text-xs font-semibold text-cocoa cursor-pointer"
+          >
+            📝 Набор уютных задач
+          </button>
+          <button
+            type="button"
+            data-action="seed-sample-categories"
+            class="px-3 py-2 rounded-xl bg-parchment hover:bg-sand border border-sand text-left text-xs font-semibold text-cocoa cursor-pointer"
+          >
+            📚 Базовые категории дел
+          </button>
+          <button
+            type="button"
+            data-action="seed-sample-rewards"
+            class="px-3 py-2 rounded-xl bg-parchment hover:bg-sand border border-sand text-left text-xs font-semibold text-cocoa cursor-pointer"
+          >
+            🎁 Примеры наград и похвалы
+          </button>
+          <button
+            type="button"
+            data-action="seed-all-samples"
+            class="px-3 py-2 rounded-xl bg-sageSoft hover:bg-sage/20 border border-sage/30 text-left text-xs font-bold text-sage cursor-pointer"
+          >
+            🌟 Заполнить всё сразу
+          </button>
+        </div>
+      </section>
+
+      <!-- 5. Экспорт, импорт и полный сброс прогресса -->
+      <section class="rounded-2xl bg-card border border-sand p-3.5 space-y-2.5">
+        <h3 class="text-xs font-bold text-caramel uppercase tracking-wider">💾 Сохранение и сброс прогресса</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            data-action="export-progress"
+            class="px-3 py-2 rounded-xl bg-parchment hover:bg-sand border border-sand text-xs font-semibold text-cocoa cursor-pointer"
+          >
+            📤 Экспорт (JSON)
+          </button>
+          <label class="px-3 py-2 rounded-xl bg-parchment hover:bg-sand border border-sand text-xs font-semibold text-cocoa text-center cursor-pointer">
+            📥 Импорт (JSON)
+            <input id="import-progress-input" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+
+        <div class="pt-1 border-t border-sand">
+          <button
+            id="btn-full-reset"
+            type="button"
+            data-action="confirm-full-reset"
+            class="w-full px-3 py-2 rounded-xl bg-coralSoft hover:bg-coral/20 border border-coral/30 text-xs font-bold text-coral cursor-pointer"
+          >
+            🔄 Сбросить полностью прогресс
+          </button>
+          <p id="reset-confirm-hint" class="hidden text-[11px] text-coral text-center mt-1">
+            Нажми ещё раз в течение 5 секунд, чтобы подтвердить полную очистку.
+          </p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'sovushka_cozy_tasks_v4';
+
+      function getTodayKey() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      const TODAY_KEY = getTodayKey();
+
+      const PRAISE_PHRASES = [
+        'Ты такая умница! Я так тобой горжусь!',
+        'Какая же ты умница! Ещё один важный шаг сделан!',
+        'Умница! У тебя всё получается так легко и красиво!',
+        'Ты настоящая умница! Можно собой гордиться!',
+        'Браво, умница! Я тихонько хлопаю крылышками от радости!',
+        'Какая ты умница! Бережно складываю этот успех в копилку!',
+      ];
+
+      const COLOR_PALETTE = {
+        sage: { bg: '#E5EFE5', text: '#3F6642', label: 'Зелёный' },
+        sand: { bg: '#F3E8D8', text: '#6E4B2A', label: 'Бежевый' },
+        coral: { bg: '#FBEAE6', text: '#A84B37', label: 'Коралл' },
+        amber: { bg: '#FDF1DD', text: '#99601B', label: 'Янтарь' },
+        sky: { bg: '#E7F1F8', text: '#355D7A', label: 'Небесный' },
+        lavender: { bg: '#EFEAFA', text: '#574585', label: 'Лаванда' },
+      };
+
+      function createCleanState() {
+        return {
+          owlName: 'Совушка',
+          leaves: 0,
+          treats: 1,
+          mood: 5,
+          satiety: 4,
+          selectedDate: TODAY_KEY,
+          calendarMonth: TODAY_KEY.slice(0, 7),
+          showCompleted: false,
+          showDeletedPanel: false,
+          showHiddenDeletedItems: false,
+          showPermDeletedPanel: false,
+          speech: 'Привет! Я Совушка. Добавь своё первое дело, и я буду радоваться каждому твоему шагу — умница!',
+          categories: [],
+          rewardTemplates: [],
+          tasks: [],
+          deletedTasks: [],
+          permanentlyDeletedTasks: [],
+          earnedRewards: [],
+        };
+      }
+
+      function normalizeCategory(c, idx) {
+        const colorKey = c && COLOR_PALETTE[c.colorKey] ? c.colorKey : 'sage';
+        return {
+          id: typeof c?.id === 'string' && c.id.trim() ? c.id.trim() : `cat-${Date.now()}-${idx}`,
+          icon: typeof c?.icon === 'string' && c.icon.trim() ? c.icon.trim().slice(0, 4) : '🌿',
+          name: typeof c?.name === 'string' && c.name.trim() ? c.name.trim().slice(0, 32) : 'Категория',
+          colorKey,
+        };
+      }
+
+      function normalizeRewardTemplate(r, idx) {
+        return {
+          id: typeof r?.id === 'string' && r.id.trim() ? r.id.trim() : `rt-${Date.now()}-${idx}`,
+          icon: typeof r?.icon === 'string' && r.icon.trim() ? r.icon.trim().slice(0, 4) : '🎁',
+          title: typeof r?.title === 'string' && r.title.trim() ? r.title.trim().slice(0, 60) : 'Награда',
+          leaves: Math.max(1, Math.min(20, Number(r?.leaves) || 1)),
+          snacks: Math.max(0, Math.min(10, Number(r?.snacks ?? 1))),
+          praise: typeof r?.praise === 'string' ? r.praise.trim().slice(0, 100) : '',
+        };
+      }
+
+      function normalizeTask(t, idx, validCategories) {
+        const validCat =
+          typeof t?.categoryId === 'string' && validCategories.some((c) => c.id === t.categoryId)
+            ? t.categoryId
+            : '';
+        const dateStr =
+          typeof t?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date : TODAY_KEY;
+        return {
+          id: typeof t?.id === 'string' && t.id.trim() ? t.id.trim() : `task-${Date.now()}-${idx}`,
+          title: typeof t?.title === 'string' && t.title.trim() ? t.title.trim().slice(0, 120) : 'Дело',
+          date: dateStr,
+          categoryId: validCat,
+          completed: Boolean(t?.completed),
+          completedAt: typeof t?.completedAt === 'string' ? t.completedAt : undefined,
+          leavesReward: Math.max(1, Math.min(20, Number(t?.leavesReward) || 1)),
+          snacksReward: Math.max(0, Math.min(10, Number(t?.snacksReward ?? 1))),
+          personalReward: typeof t?.personalReward === 'string' ? t.personalReward.trim().slice(0, 80) : '',
+          customPraise: typeof t?.customPraise === 'string' ? t.customPraise.trim().slice(0, 110) : '',
+        };
+      }
+
+      function normalizeArchiveTask(t, idx, validCategories) {
+        return {
+          ...normalizeTask(t, idx, validCategories),
+          hidden: Boolean(t?.hidden),
+          deletedAt: typeof t?.deletedAt === 'string' ? t.deletedAt : new Date().toISOString(),
+          permanentlyDeletedAt:
+            typeof t?.permanentlyDeletedAt === 'string' ? t.permanentlyDeletedAt : undefined,
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createCleanState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return createCleanState();
+
+          const categories = Array.isArray(parsed.categories)
+            ? parsed.categories.filter((c) => c && typeof c.name === 'string' && c.name.trim()).map(normalizeCategory)
+            : [];
+
+          const rewardTemplates = Array.isArray(parsed.rewardTemplates)
+            ? parsed.rewardTemplates
+                .filter((r) => r && typeof r.title === 'string' && r.title.trim())
+                .map(normalizeRewardTemplate)
+            : [];
+
+          const tasks = Array.isArray(parsed.tasks)
+            ? parsed.tasks
+                .filter((t) => t && typeof t.title === 'string' && t.title.trim())
+                .map((t, i) => normalizeTask(t, i, categories))
+            : [];
+
+          const deletedTasks = Array.isArray(parsed.deletedTasks)
+            ? parsed.deletedTasks
+                .filter((t) => t && typeof t.title === 'string' && t.title.trim())
+                .map((t, i) => normalizeArchiveTask(t, i, categories))
+            : [];
+
+          const permanentlyDeletedTasks = Array.isArray(parsed.permanentlyDeletedTasks)
+            ? parsed.permanentlyDeletedTasks
+                .filter((t) => t && typeof t.title === 'string' && t.title.trim())
+                .map((t, i) => ({
+                  ...normalizeArchiveTask(t, i, categories),
+                  hidden: false,
+                  permanentlyDeletedAt:
+                    typeof t.permanentlyDeletedAt === 'string'
+                      ? t.permanentlyDeletedAt
+                      : typeof t.deletedAt === 'string'
+                      ? t.deletedAt
+                      : new Date().toISOString(),
+                }))
+            : [];
+
+          const earnedRewards = Array.isArray(parsed.earnedRewards)
+            ? parsed.earnedRewards.filter((e) => e && typeof e.reward === 'string' && e.reward.trim())
+            : [];
+
+          const owlName =
+            typeof parsed.owlName === 'string' && parsed.owlName.trim()
+              ? parsed.owlName.trim().slice(0, 24)
+              : 'Совушка';
+
+          const selectedDate =
+            typeof parsed.selectedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.selectedDate)
+              ? parsed.selectedDate
+              : TODAY_KEY;
+
+          return {
+            owlName,
+            leaves: Math.max(0, Number(parsed.leaves) || 0),
+            treats: Math.max(0, Number(parsed.treats ?? 1)),
+            mood: Math.max(1, Math.min(5, Number(parsed.mood) || 5)),
+            satiety: Math.max(1, Math.min(5, Number(parsed.satiety) || 4)),
+            selectedDate,
+            calendarMonth:
+              typeof parsed.calendarMonth === 'string' && /^\d{4}-\d{2}$/.test(parsed.calendarMonth)
+                ? parsed.calendarMonth
+                : selectedDate.slice(0, 7),
+            showCompleted: Boolean(parsed.showCompleted),
+            showDeletedPanel: Boolean(parsed.showDeletedPanel),
+            showHiddenDeletedItems: Boolean(parsed.showHiddenDeletedItems),
+            showPermDeletedPanel: Boolean(parsed.showPermDeletedPanel),
+            speech:
+              typeof parsed.speech === 'string' && parsed.speech.trim()
+                ? parsed.speech.trim()
+                : `Привет! Я ${owlName}. Добавь своё первое дело — ты умница!`,
+            categories,
+            rewardTemplates,
+            tasks,
+            deletedTasks,
+            permanentlyDeletedTasks,
+            earnedRewards,
+          };
+        } catch (err) {
+          console.warn('Fallback to clean state:', err);
+          return createCleanState();
+        }
+      }
+
+      let state = loadState();
+      let activeDrawerTab = null;
+      let toastTimer = null;
+      let resetConfirmTimer = null;
+      let resetArmed = false;
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.warn('Unable to save state:', err);
+        }
+      }
+
+      function shiftDateKey(dateKey, deltaDays) {
+        const [y, m, d] = dateKey.split('-').map(Number);
+        const dt = new Date(y, m - 1, d + deltaDays);
+        const ny = dt.getFullYear();
+        const nm = String(dt.getMonth() + 1).padStart(2, '0');
+        const nd = String(dt.getDate()).padStart(2, '0');
+        return `${ny}-${nm}-${nd}`;
+      }
+
+      function formatRussianDate(dateKey) {
+        try {
+          const [y, m, d] = dateKey.split('-').map(Number);
+          const dt = new Date(y, m - 1, d);
+          const formatted = new Intl.DateTimeFormat('ru-RU', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+          }).format(dt);
+          return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+        } catch {
+          return dateKey;
+        }
+      }
+
+      function formatShortDate(dateKey) {
+        if (dateKey === TODAY_KEY) return 'Сегодня';
+        if (dateKey === shiftDateKey(TODAY_KEY, -1)) return 'Вчера';
+        if (dateKey === shiftDateKey(TODAY_KEY, 1)) return 'Завтра';
+        try {
+          const [y, m, d] = dateKey.split('-').map(Number);
+          const dt = new Date(y, m - 1, d);
+          return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(dt);
+        } catch {
+          return dateKey;
+        }
+      }
+
+      function formatTimestamp(isoStr) {
+        if (!isoStr) return '';
+        try {
+          const dt = new Date(isoStr);
+          if (Number.isNaN(dt.getTime())) return '';
+          return new Intl.DateTimeFormat('ru-RU', {
+            day: 'numeric',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+          }).format(dt);
+        } catch {
+          return '';
+        }
+      }
+
+      function getCategoryById(id) {
+        if (!id) return null;
+        return state.categories.find((c) => c.id === id) || null;
+      }
+
+      function showPraiseToast(title, body) {
+        const toast = document.getElementById('praise-toast');
+        const titleEl = document.getElementById('toast-title');
+        const bodyEl = document.getElementById('toast-body');
+        if (!toast || !titleEl || !bodyEl) return;
+
+        titleEl.textContent = title;
+        bodyEl.textContent = body;
+        toast.classList.remove('hidden', 'toast-enter');
+        void toast.offsetWidth;
+        toast.classList.add('toast-enter');
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 4200);
+      }
+
+      function triggerOwlJump() {
+        const owlBtn = document.getElementById('owl-avatar-btn');
+        if (!owlBtn) return;
+        owlBtn.classList.remove('owl-jump');
+        void owlBtn.offsetWidth;
+        owlBtn.classList.add('owl-jump');
+      }
+
+      function renderHeaderAndOwl() {
+        const dateLabelEl = document.getElementById('header-date-label');
+        const todayBadgeEl = document.getElementById('header-today-badge');
+        const jumpTodayBtn = document.getElementById('btn-jump-today');
+        const daySummaryEl = document.getElementById('header-day-summary');
+
+        const isToday = state.selectedDate === TODAY_KEY;
+        if (dateLabelEl) dateLabelEl.textContent = formatRussianDate(state.selectedDate);
+        if (todayBadgeEl) todayBadgeEl.classList.toggle('hidden', !isToday);
+        if (jumpTodayBtn) jumpTodayBtn.classList.toggle('hidden', isToday);
+
+        const dayTasks = state.tasks.filter((t) => t.date === state.selectedDate);
+        const doneCount = dayTasks.filter((t) => t.completed).length;
+        if (daySummaryEl) {
+          daySummaryEl.textContent = `Выполнено дел: ${doneCount} из ${dayTasks.length}`;
+        }
+
+        const leafCountEl = document.getElementById('leaf-count');
+        const treatsCountEl = document.getElementById('treats-count');
+        const owlNameEl = document.getElementById('owl-name-label');
+        const speechEl = document.getElementById('owl-speech-text');
+        const moodHeartsEl = document.getElementById('mood-hearts');
+        const moodLabelEl = document.getElementById('mood-label');
+        const satietyFishEl = document.getElementById('satiety-fish');
+        const satietyLabelEl = document.getElementById('satiety-label');
+
+        if (leafCountEl) leafCountEl.textContent = String(state.leaves);
+        if (treatsCountEl) treatsCountEl.textContent = String(state.treats);
+        if (owlNameEl) owlNameEl.textContent = state.owlName;
+        if (speechEl) speechEl.textContent = state.speech;
+
+        const moodNames = ['Грустит', 'Спокойна', 'Довольна', 'Радостна', 'Счастлива'];
+        if (moodLabelEl) moodLabelEl.textContent = moodNames[state.mood - 1] || 'Счастлива';
+        if (moodHeartsEl) {
+          moodHeartsEl.innerHTML = '';
+          for (let i = 1; i <= 5; i++) {
+            const span = document.createElement('span');
+            span.textContent = '♥';
+            span.className = i <= state.mood ? 'text-sage' : 'text-cocoaLight/30';
+            moodHeartsEl.appendChild(span);
+          }
+        }
+
+        const satietyNames = ['Голодная', 'Перекусила', 'Норма', 'Сытая', 'Объелась'];
+        if (satietyLabelEl) satietyLabelEl.textContent = satietyNames[state.satiety - 1] || 'Сытая';
+        if (satietyFishEl) {
+          satietyFishEl.innerHTML = '';
+          for (let i = 1; i <= 5; i++) {
+            const span = document.createElement('span');
+            span.textContent = '🐟';
+            span.className = i <= state.satiety ? 'opacity-100' : 'opacity-25 grayscale';
+            satietyFishEl.appendChild(span);
+          }
+        }
+      }
+
+      function createTaskElement(task) {
+        const cat = getCategoryById(task.categoryId);
+        const li = document.createElement('li');
+        li.className = `flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 border transition ${
+          task.completed
+            ? 'bg-sageSoft/45 border-sage/20'
+            : 'bg-cream/85 border-sand hover:border-caramel/35'
+        }`;
+
+        const left = document.createElement('div');
+        left.className = 'flex items-start gap-2.5 min-w-0 flex-1';
+
+        const checkBtn = document.createElement('button');
+        checkBtn.type = 'button';
+        checkBtn.dataset.action = 'toggle-task';
+        checkBtn.dataset.taskId = task.id;
+        checkBtn.className = `mt-0.5 w-6 h-6 rounded-xl border-2 flex items-center justify-center shrink-0 transition cursor-pointer ${
+          task.completed
+            ? 'bg-sage border-sage text-white text-xs font-bold'
+            : 'bg-card border-caramel/40 hover:border-sage'
+        }`;
+        checkBtn.textContent = task.completed ? '✓' : '';
+        checkBtn.setAttribute('aria-label', task.completed ? 'Снять отметку' : 'Выполнить дело');
+
+        const textWrap = document.createElement('div');
+        textWrap.className = 'min-w-0 flex-1';
+
+        const titleEl = document.createElement('p');
+        titleEl.className = `text-sm font-medium break-words ${
+          task.completed ? 'line-through text-cocoaLight' : 'text-cocoa'
+        }`;
+        titleEl.textContent = task.title;
+        textWrap.appendChild(titleEl);
+
+        const badges = document.createElement('div');
+        badges.className = 'flex items-center flex-wrap gap-1.5 mt-1';
+
+        if (cat) {
+          const pal = COLOR_PALETTE[cat.colorKey] || COLOR_PALETTE.sage;
+          const catBadge = document.createElement('span');
+          catBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold';
+          catBadge.style.backgroundColor = pal.bg;
+          catBadge.style.color = pal.text;
+          catBadge.textContent = `${cat.icon} ${cat.name}`;
+          badges.appendChild(catBadge);
+        }
+
+        const leafBadge = document.createElement('span');
+        leafBadge.className = 'text-[10px] font-semibold text-cocoaLight bg-sand/70 px-2 py-0.5 rounded-full';
+        leafBadge.textContent = `+${task.leavesReward} 🍂`;
+        badges.appendChild(leafBadge);
+
+        if (task.personalReward) {
+          const rewardBadge = document.createElement('span');
+          rewardBadge.className = 'text-[10px] font-semibold text-caramelDark bg-amberWarm/15 px-2 py-0.5 rounded-full';
+          rewardBadge.textContent = `🎁 ${task.personalReward}`;
+          badges.appendChild(rewardBadge);
+        }
+
+        textWrap.appendChild(badges);
+        left.appendChild(checkBtn);
+        left.appendChild(textWrap);
+
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-1 shrink-0';
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.dataset.action = 'edit-task';
+        editBtn.dataset.taskId = task.id;
+        editBtn.className = 'w-7 h-7 rounded-xl hover:bg-sand text-cocoaLight hover:text-cocoa flex items-center justify-center text-xs cursor-pointer';
+        editBtn.textContent = '✏️';
+        editBtn.title = 'Редактировать дело';
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.dataset.action = 'delete-task';
+        delBtn.dataset.taskId = task.id;
+        delBtn.className = 'w-7 h-7 rounded-xl hover:bg-coralSoft text-cocoaLight hover:text-coral flex items-center justify-center text-xs cursor-pointer';
+        delBtn.textContent = '🗑️';
+        delBtn.title = 'Переместить в удалённые';
+
+        actions.appendChild(editBtn);
+        actions.appendChild(delBtn);
+
+        li.appendChild(left);
+        li.appendChild(actions);
+        return li;
+      }
+
+      function renderTasksSection() {
+        const headingEl = document.getElementById('tasks-card-heading');
+        const subheadingEl = document.getElementById('tasks-card-subheading');
+        const activeListEl = document.getElementById('active-task-list');
+        const completedListEl = document.getElementById('completed-task-list');
+        const completedSectionEl = document.getElementById('completed-section');
+        const bannerEl = document.getElementById('day-empty-banner');
+        const bannerTitleEl = document.getElementById('day-banner-title');
+        const bannerSubEl = document.getElementById('day-banner-sub');
+        const toggleCompletedBtn = document.getElementById('toggle-completed-btn');
+        const toggleDeletedBtn = document.getElementById('toggle-deleted-btn');
+
+        const isToday = state.selectedDate === TODAY_KEY;
+        if (headingEl) headingEl.textContent = isToday ? 'Сегодня' : formatShortDate(state.selectedDate);
+        if (subheadingEl) subheadingEl.textContent = formatRussianDate(state.selectedDate);
+
+        const dayTasks = state.tasks.filter((t) => t.date === state.selectedDate);
+        const activeTasks = dayTasks.filter((t) => !t.completed);
+        const completedTasks = dayTasks.filter((t) => t.completed);
+
+        if (activeListEl) {
+          activeListEl.innerHTML = '';
+          activeTasks.forEach((t) => activeListEl.appendChild(createTaskElement(t)));
+        }
+
+        if (completedListEl) {
+          completedListEl.innerHTML = '';
+          completedTasks.forEach((t) => completedListEl.appendChild(createTaskElement(t)));
+        }
+
+        if (bannerEl && bannerTitleEl && bannerSubEl) {
+          if (dayTasks.length === 0) {
+            bannerEl.classList.remove('hidden');
+            bannerTitleEl.textContent = isToday
+              ? 'На сегодня пока нет дел'
+              : 'На этот день пока нет дел';
+            bannerSubEl.textContent =
+              'Впиши любую маленькую задачу выше — за каждое выполненное дело я скажу, какая ты умница!';
+          } else if (activeTasks.length === 0) {
+            bannerEl.classList.remove('hidden');
+            bannerTitleEl.textContent = isToday
+              ? 'Всё на сегодня сделано!'
+              : 'Все дела этого дня выполнены!';
+            bannerSubEl.textContent = `${completedTasks.length} из ${dayTasks.length}. Ты умница, можно отдыхать!`;
+          } else {
+            bannerEl.classList.add('hidden');
+          }
+        }
+
+        if (toggleCompletedBtn) {
+          toggleCompletedBtn.textContent = state.showCompleted
+            ? `Скрыть сделанное (${completedTasks.length})`
+            : `Показать сделанное (${completedTasks.length})`;
+        }
+
+        if (completedSectionEl) {
+          completedSectionEl.classList.toggle('hidden', !state.showCompleted || completedTasks.length === 0);
+        }
+
+        const totalArchive = state.deletedTasks.length + state.permanentlyDeletedTasks.length;
+        if (toggleDeletedBtn) {
+          toggleDeletedBtn.textContent = state.showDeletedPanel
+            ? `Скрыть удалённые (${totalArchive})`
+            : `Удалённые (${totalArchive})`;
+        }
+
+        renderDeletedArchive();
+      }
+
+      function renderDeletedArchive() {
+        const sectionEl = document.getElementById('deleted-section');
+        const listEl = document.getElementById('deleted-task-list');
+        const countLabelEl = document.getElementById('deleted-count-label');
+        const toggleHiddenBtn = document.getElementById('toggle-hidden-deleted-btn');
+        const emptyHintEl = document.getElementById('deleted-empty-hint');
+
+        const permCountLabelEl = document.getElementById('perm-deleted-count-label');
+        const togglePermBtn = document.getElementById('toggle-perm-deleted-btn');
+        const permSectionEl = document.getElementById('perm-deleted-section');
+        const permListEl = document.getElementById('perm-deleted-task-list');
+        const permEmptyHintEl = document.getElementById('perm-deleted-empty-hint');
+
+        if (!sectionEl || !listEl) return;
+
+        if (countLabelEl) countLabelEl.textContent = String(state.deletedTasks.length);
+        if (permCountLabelEl) permCountLabelEl.textContent = String(state.permanentlyDeletedTasks.length);
+
+        const hiddenCount = state.deletedTasks.filter((t) => t.hidden).length;
+        if (toggleHiddenBtn) {
+          toggleHiddenBtn.textContent = state.showHiddenDeletedItems
+            ? `Скрыть помеченные (${hiddenCount})`
+            : `Показать скрытые (${hiddenCount})`;
+        }
+
+        if (togglePermBtn) {
+          togglePermBtn.textContent = state.showPermDeletedPanel
+            ? `Скрыть историю (${state.permanentlyDeletedTasks.length})`
+            : `Показать историю (${state.permanentlyDeletedTasks.length})`;
+        }
+
+        if (!state.showDeletedPanel) {
+          sectionEl.classList.add('hidden');
+          return;
+        }
+
+        sectionEl.classList.remove('hidden');
+        listEl.innerHTML = '';
+
+        const visibleItems = state.showHiddenDeletedItems
+          ? state.deletedTasks
+          : state.deletedTasks.filter((t) => !t.hidden);
+
+        if (visibleItems.length === 0) {
+          emptyHintEl?.classList.remove('hidden');
+        } else {
+          emptyHintEl?.classList.add('hidden');
+
+          visibleItems.forEach((item) => {
+            const cat = getCategoryById(item.categoryId);
+            const li = document.createElement('li');
+            li.className = `flex items-center justify-between gap-2 rounded-2xl px-3 py-2 border text-xs ${
+              item.hidden
+                ? 'bg-sand/45 border-dashed border-cocoa/15 opacity-75'
+                : 'bg-card border-sand'
+            }`;
+
+            const info = document.createElement('div');
+            info.className = 'min-w-0 flex-1';
+
+            const title = document.createElement('p');
+            title.className = 'font-semibold text-cocoa truncate';
+            title.textContent = item.title;
+
+            const sub = document.createElement('p');
+            sub.className = 'text-[10px] text-cocoaLight mt-0.5';
+            sub.textContent = `${cat ? `${cat.icon} ${cat.name} · ` : ''}${formatShortDate(item.date)} · ${
+              item.completed ? 'Выполнена ✓' : 'Активна'
+            } · ${item.hidden ? 'Скрыта' : 'Показана'}`;
+
+            info.appendChild(title);
+            info.appendChild(sub);
+
+            const actions = document.createElement('div');
+            actions.className = 'flex items-center gap-1 shrink-0 flex-wrap justify-end';
+
+            const visBtn = document.createElement('button');
+            visBtn.type = 'button';
+            visBtn.dataset.action = 'toggle-deleted-visibility';
+            visBtn.dataset.taskId = item.id;
+            visBtn.className = 'px-2 py-1 rounded-lg bg-sand hover:bg-cocoa/10 text-cocoaLight text-[10px] font-semibold cursor-pointer';
+            visBtn.textContent = item.hidden ? 'Показать' : 'Скрыть';
+
+            const restoreBtn = document.createElement('button');
+            restoreBtn.type = 'button';
+            restoreBtn.dataset.action = 'restore-deleted-task';
+            restoreBtn.dataset.taskId = item.id;
+            restoreBtn.className = 'px-2 py-1 rounded-lg bg-sageSoft hover:bg-sage/25 text-sage text-[10px] font-bold cursor-pointer';
+            restoreBtn.textContent = 'Вернуть';
+
+            const purgeBtn = document.createElement('button');
+            purgeBtn.type = 'button';
+            purgeBtn.dataset.action = 'purge-deleted-task';
+            purgeBtn.dataset.taskId = item.id;
+            purgeBtn.className = 'px-2 py-1 rounded-lg bg-coralSoft/80 hover:bg-coral/20 text-coral text-[10px] font-semibold cursor-pointer';
+            purgeBtn.textContent = 'Удалить навсегда';
+
+            actions.appendChild(visBtn);
+            actions.appendChild(restoreBtn);
+            actions.appendChild(purgeBtn);
+
+            li.appendChild(info);
+            li.appendChild(actions);
+            listEl.appendChild(li);
+          });
+        }
+
+        // Отрисовка истории навсегда удалённых задач с возможностью восстановить любую
+        if (permSectionEl && permListEl) {
+          if (!state.showPermDeletedPanel) {
+            permSectionEl.classList.add('hidden');
+            return;
+          }
+
+          permSectionEl.classList.remove('hidden');
+          permListEl.innerHTML = '';
+
+          if (state.permanentlyDeletedTasks.length === 0) {
+            permEmptyHintEl?.classList.remove('hidden');
+            return;
+          }
+
+          permEmptyHintEl?.classList.add('hidden');
+
+          state.permanentlyDeletedTasks.forEach((item) => {
+            const cat = getCategoryById(item.categoryId);
+            const li = document.createElement('li');
+            li.className = 'flex items-center justify-between gap-2 rounded-2xl px-3 py-2 bg-card border border-sand text-xs';
+
+            const info = document.createElement('div');
+            info.className = 'min-w-0 flex-1';
+
+            const title = document.createElement('p');
+            title.className = 'font-semibold text-cocoa truncate';
+            title.textContent = item.title;
+
+            const when = formatTimestamp(item.permanentlyDeletedAt || item.deletedAt);
+            const sub = document.createElement('p');
+            sub.className = 'text-[10px] text-cocoaLight mt-0.5 truncate';
+            sub.textContent = `${cat ? `${cat.icon} ${cat.name} · ` : ''}${formatShortDate(item.date)}${
+              when ? ` · удалено ${when}` : ''
+            }`;
+
+            info.appendChild(title);
+            info.appendChild(sub);
+
+            const actions = document.createElement('div');
+            actions.className = 'flex items-center gap-1 shrink-0';
+
+            const restoreActiveBtn = document.createElement('button');
+            restoreActiveBtn.type = 'button';
+            restoreActiveBtn.dataset.action = 'restore-permanent-to-active';
+            restoreActiveBtn.dataset.taskId = item.id;
+            restoreActiveBtn.className = 'px-2 py-1 rounded-lg bg-sageSoft hover:bg-sage/25 text-sage text-[10px] font-bold cursor-pointer';
+            restoreActiveBtn.textContent = 'Вернуть в дела';
+
+            const restoreArchiveBtn = document.createElement('button');
+            restoreArchiveBtn.type = 'button';
+            restoreArchiveBtn.dataset.action = 'restore-permanent-to-archive';
+            restoreArchiveBtn.dataset.taskId = item.id;
+            restoreArchiveBtn.className = 'px-2 py-1 rounded-lg bg-sand hover:bg-cocoa/10 text-cocoaLight text-[10px] font-semibold cursor-pointer';
+            restoreArchiveBtn.textContent = 'В архив';
+
+            const eraseBtn = document.createElement('button');
+            eraseBtn.type = 'button';
+            eraseBtn.dataset.action = 'erase-permanent-item';
+            eraseBtn.dataset.taskId = item.id;
+            eraseBtn.className = 'px-1.5 py-1 rounded-lg text-cocoaLight/70 hover:text-coral text-[11px] cursor-pointer';
+            eraseBtn.textContent = '✕';
+            eraseBtn.title = 'Очистить запись из истории';
+
+            actions.appendChild(restoreActiveBtn);
+            actions.appendChild(restoreArchiveBtn);
+            actions.appendChild(eraseBtn);
+
+            li.appendChild(info);
+            li.appendChild(actions);
+            permListEl.appendChild(li);
+          });
+        }
+      }
+
+      function renderAll() {
+        renderHeaderAndOwl();
+        renderTasksSection();
+        if (activeDrawerTab) renderTabDrawerContent(activeDrawerTab);
+      }
+
+      function handleToggleTask(taskId) {
+        const task = state.tasks.find((t) => t.id === taskId);
+        if (!task) return;
+
+        task.completed = !task.completed;
+        if (task.completed) {
+          task.completedAt = new Date().toISOString();
+          state.leaves += task.leavesReward;
+          state.treats += task.snacksReward;
+          state.mood = Math.min(5, state.mood + 1);
+
+          if (task.personalReward) {
+            state.earnedRewards.unshift({
+              id: `er-${Date.now()}`,
+              taskTitle: task.title,
+              reward: task.personalReward,
+              date: task.date,
+            });
+          }
+
+          const praise =
+            task.customPraise || PRAISE_PHRASES[Math.floor(Math.random() * PRAISE_PHRASES.length)];
+          state.speech = praise;
+
+          triggerOwlJump();
+          const rewardSummary = [
+            `+${task.leavesReward} 🍂`,
+            task.snacksReward > 0 ? `+${task.snacksReward} 🧺` : '',
+            task.personalReward ? `награда: «${task.personalReward}»` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+
+          showPraiseToast(`${state.owlName}: Ты такая умница! 💚`, `${praise} (${rewardSummary})`);
+        } else {
+          task.completedAt = undefined;
+          state.leaves = Math.max(0, state.leaves - task.leavesReward);
+          state.speech = 'Ничего страшного, вернула дело в список. Я верю в тебя!';
+        }
+
+        saveState();
+        renderAll();
+      }
+
+      function handleDeleteTask(taskId) {
+        const task = state.tasks.find((t) => t.id === taskId);
+        if (!task) return;
+
+        state.tasks = state.tasks.filter((t) => t.id !== taskId);
+        // По умолчанию удалённая задача остаётся скрытой до выбора пользователя
+        state.deletedTasks.unshift({
+          ...task,
+          hidden: true,
+          deletedAt: new Date().toISOString(),
+        });
+
+        state.speech =
+          'Перенесла задачу в раздел «Удалённые». Она скрыта по умолчанию, но ты всегда можешь её показать или вернуть.';
+        saveState();
+        renderAll();
+      }
+
+      function handleToggleDeletedVisibility(taskId) {
+        const item = state.deletedTasks.find((t) => t.id === taskId);
+        if (!item) return;
+        item.hidden = !item.hidden;
+        saveState();
+        renderTasksSection();
+      }
+
+      function handleRestoreDeletedTask(taskId) {
+        const item = state.deletedTasks.find((t) => t.id === taskId);
+        if (!item) return;
+        state.deletedTasks = state.deletedTasks.filter((t) => t.id !== taskId);
+        const { hidden, deletedAt, permanentlyDeletedAt, ...cleanTask } = item;
+        state.tasks.unshift(cleanTask);
+        state.speech = 'Вернула дело обратно в твой список! Умница!';
+        saveState();
+        renderAll();
+        showPraiseToast('Дело возвращено ✨', `«${cleanTask.title}» снова в списке.`);
+      }
+
+      function handlePurgeDeletedTask(taskId) {
+        const item = state.deletedTasks.find((t) => t.id === taskId);
+        if (!item) return;
+        state.deletedTasks = state.deletedTasks.filter((t) => t.id !== taskId);
+        state.permanentlyDeletedTasks.unshift({
+          ...item,
+          hidden: false,
+          permanentlyDeletedAt: new Date().toISOString(),
+        });
+        state.speech =
+          'Убрала задачу из удалённых, но сохранила её в истории навсегда удалённых — если захочешь вспомнить, она там!';
+        saveState();
+        renderTasksSection();
+        showPraiseToast(
+          'Сохранено в истории 🕰️',
+          `«${item.title}» можно восстановить из истории удалённых навсегда.`
+        );
+      }
+
+      function handleRestorePermanentTask(taskId, target) {
+        const item = state.permanentlyDeletedTasks.find((t) => t.id === taskId);
+        if (!item) return;
+        state.permanentlyDeletedTasks = state.permanentlyDeletedTasks.filter((t) => t.id !== taskId);
+        const { hidden, deletedAt, permanentlyDeletedAt, ...cleanTask } = item;
+
+        if (target === 'archive') {
+          state.deletedTasks.unshift({
+            ...cleanTask,
+            hidden: false,
+            deletedAt: new Date().toISOString(),
+          });
+          state.speech = 'Вернула задачу из истории обратно в список удалённых.';
+          showPraiseToast('Возвращено в архив', `«${cleanTask.title}» снова в удалённых задачах.`);
+        } else {
+          state.tasks.unshift(cleanTask);
+          state.speech = 'Ура! Нашла и восстановила задачу в твой список дел — умница!';
+          triggerOwlJump();
+          showPraiseToast('Задача восстановлена! 💚', `«${cleanTask.title}» снова в списке дел.`);
+        }
+
+        saveState();
+        renderAll();
+      }
+
+      function handleErasePermanentItem(taskId) {
+        state.permanentlyDeletedTasks = state.permanentlyDeletedTasks.filter((t) => t.id !== taskId);
+        saveState();
+        renderTasksSection();
+      }
+
+      function handleFeedOwl() {
+        if (state.treats <= 0) {
+          state.speech = 'В корзинке пока нет лакомств. Выполни любое маленькое дело, и мы получим угощение!';
+          renderHeaderAndOwl();
+          showPraiseToast('Корзинка пуста 🧺', 'Выполни дело, чтобы заработать лакомство для совушки!');
+          return;
+        }
+        state.treats -= 1;
+        state.satiety = Math.min(5, state.satiety + 1);
+        state.mood = Math.min(5, state.mood + 1);
+        state.speech = 'Ням-ням! Как вкусно! Спасибо тебе большое, ты самая заботливая и умница!';
+        triggerOwlJump();
+        saveState();
+        renderHeaderAndOwl();
+        showPraiseToast(`${state.owlName} довольна! 🐟`, 'Спасибо за угощение! Ты такая заботливая умница!');
+      }
+
+      function handlePetOwl() {
+        const petPhrases = [
+          'Угу-угу! Как приятно, когда меня гладят! Ты умница!',
+          'Мур-угу! Я всегда рядышком и верю в тебя!',
+          'Тёплые перышки радуются! У тебя сегодня всё получится, умница!',
+        ];
+        state.mood = Math.min(5, state.mood + 1);
+        state.speech = petPhrases[Math.floor(Math.random() * petPhrases.length)];
+        triggerOwlJump();
+        saveState();
+        renderHeaderAndOwl();
+      }
+
+      // Модальное окно создания/редактирования задачи
+      function openTaskModal(taskToEdit = null, presetCategoryId = '') {
+        const backdrop = document.getElementById('task-modal-backdrop');
+        const titleHeading = document.getElementById('task-modal-title');
+        const idInput = document.getElementById('edit-task-id');
+        const titleInput = document.getElementById('edit-task-title');
+        const dateInput = document.getElementById('edit-task-date');
+        const catSelect = document.getElementById('edit-task-category');
+        const leavesInput = document.getElementById('edit-task-leaves');
+        const snacksInput = document.getElementById('edit-task-snacks');
+        const rewardTextInput = document.getElementById('edit-task-reward-text');
+        const praiseInput = document.getElementById('edit-task-praise');
+        const presetsBox = document.getElementById('task-reward-presets-box');
+        const presetsList = document.getElementById('task-reward-presets-list');
+
+        if (!backdrop || !catSelect) return;
+
+        catSelect.innerHTML = '<option value="">Без категории</option>';
+        state.categories.forEach((c) => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = `${c.icon} ${c.name}`;
+          catSelect.appendChild(opt);
+        });
+
+        if (presetsBox && presetsList) {
+          if (state.rewardTemplates.length > 0) {
+            presetsBox.classList.remove('hidden');
+            presetsList.innerHTML = '';
+            state.rewardTemplates.forEach((rt) => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className =
+                'px-2.5 py-1 rounded-xl bg-parchment hover:bg-sand border border-sand text-[11px] font-semibold text-cocoa cursor-pointer';
+              btn.textContent = `${rt.icon} ${rt.title}`;
+              btn.addEventListener('click', () => {
+                if (rewardTextInput) rewardTextInput.value = `${rt.icon} ${rt.title}`;
+                if (leavesInput) leavesInput.value = String(rt.leaves);
+                if (snacksInput) snacksInput.value = String(rt.snacks);
+                if (praiseInput && rt.praise) praiseInput.value = rt.praise;
+              });
+              presetsList.appendChild(btn);
+            });
+          } else {
+            presetsBox.classList.add('hidden');
+          }
+        }
+
+        if (taskToEdit) {
+          if (titleHeading) titleHeading.textContent = 'Редактировать дело';
+          idInput.value = taskToEdit.id;
+          titleInput.value = taskToEdit.title;
+          dateInput.value = taskToEdit.date;
+          catSelect.value = taskToEdit.categoryId || '';
+          leavesInput.value = String(taskToEdit.leavesReward);
+          snacksInput.value = String(taskToEdit.snacksReward);
+          rewardTextInput.value = taskToEdit.personalReward || '';
+          praiseInput.value = taskToEdit.customPraise || '';
+        } else {
+          if (titleHeading) titleHeading.textContent = 'Новое дело';
+          idInput.value = '';
+          titleInput.value = '';
+          dateInput.value = state.selectedDate;
+          catSelect.value = presetCategoryId || '';
+          leavesInput.value = '1';
+          snacksInput.value = '1';
+          rewardTextInput.value = '';
+          praiseInput.value = '';
+        }
+
+        backdrop.classList.remove('hidden');
+        setTimeout(() => titleInput?.focus(), 40);
+      }
+
+      function closeTaskModal() {
+        document.getElementById('task-modal-backdrop')?.classList.add('hidden');
+      }
+
+      // Настройки
+      function openSettingsModal() {
+        const backdrop = document.getElementById('settings-modal-backdrop');
+        const nameInput = document.getElementById('settings-owl-name-input');
+        if (nameInput) nameInput.value = state.owlName;
+        renderSettingsLists();
+        backdrop?.classList.remove('hidden');
+      }
+
+      function closeSettingsModal() {
+        document.getElementById('settings-modal-backdrop')?.classList.add('hidden');
+      }
+
+      function renderSettingsLists() {
+        const catList = document.getElementById('settings-categories-list');
+        if (catList) {
+          catList.innerHTML = '';
+          if (state.categories.length === 0) {
+            catList.innerHTML =
+              '<li class="text-[11px] text-cocoaLight py-1">Пока нет категорий. Создай свою или добавь базовые из шаблонов ниже.</li>';
+          } else {
+            state.categories.forEach((cat) => {
+              const pal = COLOR_PALETTE[cat.colorKey] || COLOR_PALETTE.sage;
+              const li = document.createElement('li');
+              li.className = 'flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 bg-cream border border-sand text-xs';
+
+              const badge = document.createElement('span');
+              badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-semibold';
+              badge.style.backgroundColor = pal.bg;
+              badge.style.color = pal.text;
+              badge.textContent = `${cat.icon} ${cat.name}`;
+
+              const btns = document.createElement('div');
+              btns.className = 'flex items-center gap-1';
+
+              const editBtn = document.createElement('button');
+              editBtn.type = 'button';
+              editBtn.dataset.action = 'edit-category';
+              editBtn.dataset.catId = cat.id;
+              editBtn.className = 'px-2 py-1 rounded-lg hover:bg-sand text-cocoaLight text-xs cursor-pointer';
+              editBtn.textContent = '✏️';
+
+              const delBtn = document.createElement('button');
+              delBtn.type = 'button';
+              delBtn.dataset.action = 'delete-category';
+              delBtn.dataset.catId = cat.id;
+              delBtn.className = 'px-2 py-1 rounded-lg hover:bg-coralSoft text-coral text-xs cursor-pointer';
+              delBtn.textContent = '🗑️';
+
+              btns.appendChild(editBtn);
+              btns.appendChild(delBtn);
+              li.appendChild(badge);
+              li.appendChild(btns);
+              catList.appendChild(li);
+            });
+          }
+        }
+
+        const rtList = document.getElementById('settings-rt-list');
+        if (rtList) {
+          rtList.innerHTML = '';
+          if (state.rewardTemplates.length === 0) {
+            rtList.innerHTML =
+              '<li class="text-[11px] text-cocoaLight py-1">Пока нет шаблонов наград. Добавь свой или загрузи примеры ниже.</li>';
+          } else {
+            state.rewardTemplates.forEach((rt) => {
+              const li = document.createElement('li');
+              li.className = 'flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 bg-cream border border-sand text-xs';
+
+              const label = document.createElement('span');
+              label.className = 'font-medium text-cocoa truncate';
+              label.textContent = `${rt.icon} ${rt.title} (+${rt.leaves} 🍂, +${rt.snacks} 🧺)`;
+
+              const btns = document.createElement('div');
+              btns.className = 'flex items-center gap-1 shrink-0';
+
+              const editBtn = document.createElement('button');
+              editBtn.type = 'button';
+              editBtn.dataset.action = 'edit-rt';
+              editBtn.dataset.rtId = rt.id;
+              editBtn.className = 'px-2 py-1 rounded-lg hover:bg-sand text-cocoaLight text-xs cursor-pointer';
+              editBtn.textContent = '✏️';
+
+              const delBtn = document.createElement('button');
+              delBtn.type = 'button';
+              delBtn.dataset.action = 'delete-rt';
+              delBtn.dataset.rtId = rt.id;
+              delBtn.className = 'px-2 py-1 rounded-lg hover:bg-coralSoft text-coral text-xs cursor-pointer';
+              delBtn.textContent = '🗑️';
+
+              btns.appendChild(editBtn);
+              btns.appendChild(delBtn);
+              li.appendChild(label);
+              li.appendChild(btns);
+              rtList.appendChild(li);
+            });
+          }
+        }
+      }
+
+      // Нижние вкладки (Почта / Календарь / Списки / Цели)
+      function openTabDrawer(tabName) {
+        activeDrawerTab = tabName;
+        const backdrop = document.getElementById('tab-drawer-backdrop');
+        renderTabDrawerContent(tabName);
+        backdrop?.classList.remove('hidden');
+      }
+
+      function closeTabDrawer() {
+        activeDrawerTab = null;
+        document.getElementById('tab-drawer-backdrop')?.classList.add('hidden');
+      }
+
+      function renderTabDrawerContent(tabName) {
+        const titleEl = document.getElementById('tab-drawer-title');
+        const contentEl = document.getElementById('tab-drawer-content');
+        if (!titleEl || !contentEl) return;
+
+        if (tabName === 'mail') {
+          titleEl.textContent = `💌 Письма от ${state.owlName}`;
+          const totalDone = state.tasks.filter((t) => t.completed).length;
+          contentEl.innerHTML = `
+            <div class="rounded-2xl bg-card border border-sand p-4 space-y-2">
+              <p class="font-hand text-xl font-bold text-caramel">Здравствуй, моя хорошая!</p>
+              <p class="text-xs text-cocoa leading-relaxed">
+                Я ${state.owlName}, и я заведена специально для того, чтобы напоминать тебе: каждый твой шаг важен. Даже если сегодня удалось сделать всего одно маленькое дело — ты всё равно большая умница!
+              </p>
+            </div>
+            <div class="rounded-2xl bg-sageSoft/70 border border-sage/20 p-4 space-y-1.5">
+              <p class="text-xs font-bold text-sage">🌟 Твои успехи сейчас</p>
+              <p class="text-xs text-cocoa">Всего выполнено дел: <strong>${totalDone}</strong></p>
+              <p class="text-xs text-cocoa">Собрано листочков: <strong>${state.leaves} 🍂</strong></p>
+            </div>
+          `;
+        } else if (tabName === 'calendar') {
+          titleEl.textContent = '📅 Календарь выполненных дел';
+          const [yStr, mStr] = state.calendarMonth.split('-');
+          const year = Number(yStr);
+          const monthIdx = Number(mStr) - 1;
+          const monthName = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' }).format(
+            new Date(year, monthIdx, 1)
+          );
+
+          const firstDayWeek = (new Date(year, monthIdx, 1).getDay() + 6) % 7;
+          const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+
+          let cellsHtml = '';
+          for (let empty = 0; empty < firstDayWeek; empty++) {
+            cellsHtml += '<div></div>';
+          }
+
+          for (let d = 1; d <= daysInMonth; d++) {
+            const key = `${yStr}-${mStr}-${String(d).padStart(2, '0')}`;
+            const dayTasks = state.tasks.filter((t) => t.date === key);
+            const doneCount = dayTasks.filter((t) => t.completed).length;
+            const isSelected = key === state.selectedDate;
+            const isToday = key === TODAY_KEY;
+
+            cellsHtml += `
+              <button
+                type="button"
+                data-action="select-calendar-day"
+                data-date="${key}"
+                class="flex flex-col items-center justify-center py-2 rounded-2xl border text-xs transition cursor-pointer ${
+                  isSelected
+                    ? 'bg-caramel text-white border-caramel font-bold shadow-sm'
+                    : isToday
+                    ? 'bg-sand border-caramel/50 font-bold text-cocoa'
+                    : 'bg-card border-sand hover:bg-sand/60 text-cocoa'
+                }"
+              >
+                <span>${d}</span>
+                <span class="text-[9px] mt-0.5 ${isSelected ? 'text-white/90' : 'text-sage font-bold'}">
+                  ${doneCount > 0 ? `✓ ${doneCount}` : dayTasks.length > 0 ? `• ${dayTasks.length}` : '·'}
+                </span>
+              </button>
+            `;
+          }
+
+          contentEl.innerHTML = `
+            <div class="flex items-center justify-between bg-card rounded-2xl border border-sand px-3 py-2">
+              <button type="button" data-action="cal-prev-month" class="px-2.5 py-1 rounded-xl bg-sand text-xs font-bold cursor-pointer">‹</button>
+              <span class="text-xs font-bold text-cocoa capitalize">${monthName}</span>
+              <button type="button" data-action="cal-next-month" class="px-2.5 py-1 rounded-xl bg-sand text-xs font-bold cursor-pointer">›</button>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-cocoaLight">
+              <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+            </div>
+            <div class="grid grid-cols-7 gap-1.5">${cellsHtml}</div>
+          `;
+        } else if (tabName === 'lists') {
+          titleEl.textContent = '📚 Списки дел по категориям';
+          if (state.tasks.length === 0 && state.categories.length === 0) {
+            contentEl.innerHTML = `
+              <div class="rounded-2xl bg-card border border-sand p-4 text-center space-y-2">
+                <p class="text-xs font-bold text-cocoa">Списки пока пустые</p>
+                <p class="text-[11px] text-cocoaLight">Добавь категории в Настройках ⚙️ или создай своё первое дело!</p>
+              </div>
+            `;
+            return;
+          }
+
+          let html = '';
+          const groups = [
+            ...state.categories.map((c) => ({
+              id: c.id,
+              title: `${c.icon} ${c.name}`,
+              tasks: state.tasks.filter((t) => t.categoryId === c.id),
+            })),
+            {
+              id: '',
+              title: '🌿 Без категории',
+              tasks: state.tasks.filter((t) => !t.categoryId),
+            },
+          ];
+
+          groups.forEach((g) => {
+            if (g.id === '' && g.tasks.length === 0 && state.categories.length > 0) return;
+            const listItems =
+              g.tasks.length === 0
+                ? '<p class="text-[11px] text-cocoaLight">Пока нет дел в этой категории</p>'
+                : g.tasks
+                    .map(
+                      (t) => `
+                  <div class="flex items-center justify-between gap-2 text-xs py-1 border-b border-sand/60 last:border-0">
+                    <span class="${t.completed ? 'line-through text-cocoaLight' : 'text-cocoa'}">${
+                        t.completed ? '✓ ' : '• '
+                      }${escapeHtml(t.title)}</span>
+                    <span class="text-[10px] text-cocoaLight shrink-0">${formatShortDate(t.date)}</span>
+                  </div>`
+                    )
+                    .join('');
+
+            html += `
+              <div class="rounded-2xl bg-card border border-sand p-3.5 space-y-2">
+                <div class="flex items-center justify-between">
+                  <p class="text-xs font-bold text-cocoa">${escapeHtml(g.title)}</p>
+                  <span class="text-[10px] font-semibold text-cocoaLight">${g.tasks.length}</span>
+                </div>
+                <div class="space-y-1">${listItems}</div>
+              </div>
+            `;
+          });
+
+          contentEl.innerHTML = html;
+        } else if (tabName === 'goals') {
+          // Вкладка «Цели» без редактора категорий, наград и настроек совушки (всё это в Настройках)
+          titleEl.textContent = '🌠 Мои цели и достижения';
+          const completedTasks = state.tasks.filter((t) => t.completed);
+          const activeDaysSet = new Set(completedTasks.map((t) => t.date));
+
+          const rewardsHtml =
+            state.earnedRewards.length === 0
+              ? '<p class="text-[11px] text-cocoaLight">Пока нет полученных личных наград. Укажи награду при создании дела!</p>'
+              : state.earnedRewards
+                  .slice(0, 12)
+                  .map(
+                    (r) => `
+                <div class="flex items-center justify-between gap-2 rounded-xl bg-cream border border-sand px-3 py-2 text-xs">
+                  <div class="min-w-0">
+                    <p class="font-semibold text-cocoa truncate">🎁 ${escapeHtml(r.reward)}</p>
+                    <p class="text-[10px] text-cocoaLight truncate">За дело: ${escapeHtml(r.taskTitle)}</p>
+                  </div>
+                  <span class="text-[10px] text-cocoaLight shrink-0">${formatShortDate(r.date)}</span>
+                </div>`
+                  )
+                  .join('');
+
+          contentEl.innerHTML = `
+            <div class="grid grid-cols-3 gap-2">
+              <div class="rounded-2xl bg-card border border-sand p-3 text-center">
+                <p class="text-lg font-bold text-sage">${completedTasks.length}</p>
+                <p class="text-[10px] text-cocoaLight mt-0.5">Дел сделано</p>
+              </div>
+              <div class="rounded-2xl bg-card border border-sand p-3 text-center">
+                <p class="text-lg font-bold text-caramel">${activeDaysSet.size}</p>
+                <p class="text-[10px] text-cocoaLight mt-0.5">Активных дней</p>
+              </div>
+              <div class="rounded-2xl bg-card border border-sand p-3 text-center">
+                <p class="text-lg font-bold text-amberWarm">${state.leaves} 🍂</p>
+                <p class="text-[10px] text-cocoaLight mt-0.5">Листочков</p>
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-card border border-sand p-3.5 space-y-2">
+              <p class="text-xs font-bold text-cocoa">🎁 Полученные личные награды</p>
+              <div class="space-y-1.5">${rewardsHtml}</div>
+            </div>
+          `;
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // Шаблоны заполнения (доступны в Настройках)
+      function seedSampleCategories(silent = false) {
+        const samples = [
+          { icon: '🌸', name: 'Утро и забота', colorKey: 'coral' },
+          { icon: '🏡', name: 'Дом и уют', colorKey: 'sand' },
+          { icon: '💼', name: 'Работа и учёба', colorKey: 'sky' },
+          { icon: '🌿', name: 'Прогулки и отдых', colorKey: 'sage' },
+        ];
+        let added = 0;
+        samples.forEach((s, idx) => {
+          if (!state.categories.some((c) => c.name.toLowerCase() === s.name.toLowerCase())) {
+            state.categories.push({
+              id: `cat-sample-${Date.now()}-${idx}`,
+              icon: s.icon,
+              name: s.name,
+              colorKey: s.colorKey,
+            });
+            added++;
+          }
+        });
+        saveState();
+        renderSettingsLists();
+        renderAll();
+        if (!silent) {
+          showPraiseToast(
+            'Категории добавлены 📚',
+            added > 0 ? `Добавлено новых категорий: ${added}.` : 'Базовые категории уже есть в списке.'
+          );
+        }
+      }
+
+      function seedSampleRewards(silent = false) {
+        const samples = [
+          {
+            icon: '☕',
+            title: 'Чашка какао с зефирками',
+            leaves: 2,
+            snacks: 1,
+            praise: 'Ты такая умница! Наслаждайся вкусным какао!',
+          },
+          {
+            icon: '🎧',
+            title: '15 минут отдыха с любимой музыкой',
+            leaves: 2,
+            snacks: 1,
+            praise: 'Умница! Маленький перерыв полностью заслужен!',
+          },
+          {
+            icon: '🎬',
+            title: 'Серия любимого сериала',
+            leaves: 3,
+            snacks: 2,
+            praise: 'Какая же ты умница! Уютного просмотра!',
+          },
+        ];
+        let added = 0;
+        samples.forEach((s, idx) => {
+          if (!state.rewardTemplates.some((r) => r.title.toLowerCase() === s.title.toLowerCase())) {
+            state.rewardTemplates.push({
+              id: `rt-sample-${Date.now()}-${idx}`,
+              ...s,
+            });
+            added++;
+          }
+        });
+        saveState();
+        renderSettingsLists();
+        if (!silent) {
+          showPraiseToast(
+            'Шаблоны наград добавлены 🎁',
+            added > 0 ? `Добавлено шаблонов: ${added}.` : 'Примеры наград уже добавлены.'
+          );
+        }
+      }
+
+      function seedSampleTasks(silent = false) {
+        const careCat = state.categories.find((c) => c.name.includes('Утро'))?.id || '';
+        const walkCat = state.categories.find((c) => c.name.includes('Прогулки'))?.id || '';
+        const samples = [
+          {
+            title: 'Выпить стакан тёплой воды с лимоном',
+            categoryId: careCat,
+            leavesReward: 1,
+            snacksReward: 1,
+            personalReward: '5 минут тишины утром',
+            customPraise: 'Умница! Забота о себе — самое важное!',
+          },
+          {
+            title: 'Разобрать сообщения и важные заметки',
+            categoryId: '',
+            leavesReward: 2,
+            snacksReward: 1,
+            personalReward: 'Чашка ароматного чая',
+            customPraise: 'Какая же ты умница! Всё разложено по полочкам!',
+          },
+          {
+            title: 'Прогуляться на свежем воздухе 20 минут',
+            categoryId: walkCat,
+            leavesReward: 2,
+            snacksReward: 1,
+            personalReward: '',
+            customPraise: 'Ты умница! Свежий воздух дарит столько сил!',
+          },
+        ];
+
+        let added = 0;
+        samples.forEach((s, idx) => {
+          const exists = state.tasks.some(
+            (t) => t.date === state.selectedDate && t.title.toLowerCase() === s.title.toLowerCase()
+          );
+          if (!exists) {
+            state.tasks.push({
+              id: `task-sample-${Date.now()}-${idx}`,
+              title: s.title,
+              date: state.selectedDate,
+              categoryId: s.categoryId,
+              completed: false,
+              leavesReward: s.leavesReward,
+              snacksReward: s.snacksReward,
+              personalReward: s.personalReward,
+              customPraise: s.customPraise,
+            });
+            added++;
+          }
+        });
+        saveState();
+        renderAll();
+        if (!silent) {
+          showPraiseToast(
+            'Уютные дела добавлены 📝',
+            added > 0
+              ? `Добавлено дел на ${formatShortDate(state.selectedDate)}: ${added}.`
+              : 'Эти дела уже есть в выбранном дне.'
+          );
+        }
+      }
+
+      // Экспорт, импорт и сброс
+      function handleExportProgress() {
+        try {
+          const payload = {
+            app: 'SovushkaTaskManager',
+            version: 4,
+            exportedAt: new Date().toISOString(),
+            data: state,
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `sovushka-progress-${TODAY_KEY}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showPraiseToast('Прогресс сохранён 📤', 'Файл резервной копии успешно скачан.');
+        } catch (err) {
+          showPraiseToast('Не удалось экспортировать', 'Проверь разрешения браузера на скачивание файлов.');
+        }
+      }
+
+      function handleImportFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          try {
+            const parsed = JSON.parse(String(ev.target?.result || ''));
+            const candidate = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+            if (!candidate || typeof candidate !== 'object' || !Array.isArray(candidate.tasks)) {
+              throw new Error('Неверный формат файла');
+            }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate));
+            state = loadState();
+            saveState();
+            renderSettingsLists();
+            renderAll();
+            closeSettingsModal();
+            showPraiseToast('Прогресс восстановлен 📥', `${state.owlName} рада снова видеть тебя, умница!`);
+          } catch (err) {
+            showPraiseToast('Ошибка импорта', 'Выбери корректный JSON-файл резервной копии.');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function handleFullResetStep() {
+        const btn = document.getElementById('btn-full-reset');
+        const hint = document.getElementById('reset-confirm-hint');
+        if (!resetArmed) {
+          resetArmed = true;
+          if (btn) btn.textContent = '⚠️ Точно сбросить всё? Нажми для подтверждения';
+          hint?.classList.remove('hidden');
+          if (resetConfirmTimer) clearTimeout(resetConfirmTimer);
+          resetConfirmTimer = setTimeout(() => {
+            resetArmed = false;
+            if (btn) btn.textContent = '🔄 Сбросить полностью прогресс';
+            hint?.classList.add('hidden');
+          }, 5000);
+          return;
+        }
+
+        resetArmed = false;
+        if (resetConfirmTimer) clearTimeout(resetConfirmTimer);
+        if (btn) btn.textContent = '🔄 Сбросить полностью прогресс';
+        hint?.classList.add('hidden');
+
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch {}
+        state = createCleanState();
+        saveState();
+        renderSettingsLists();
+        renderAll();
+        closeSettingsModal();
+        showPraiseToast('Прогресс очищен ✨', 'Всё готово к чистому старту!');
+      }
+
+      // Централизованный обработчик кликов
+      document.addEventListener('click', function (e) {
+        const tabBtn = e.target.closest('.nav-tab');
+        if (tabBtn && tabBtn.dataset.tab) {
+          openTabDrawer(tabBtn.dataset.tab);
+          return;
+        }
+
+        if (e.target.id === 'tab-drawer-backdrop') {
+          closeTabDrawer();
+          return;
+        }
+        if (e.target.id === 'task-modal-backdrop') {
+          closeTaskModal();
+          return;
+        }
+        if (e.target.id === 'settings-modal-backdrop') {
+          closeSettingsModal();
+          return;
+        }
+
+        const actionEl = e.target.closest('[data-action]');
+        if (!actionEl) return;
+
+        const action = actionEl.dataset.action;
+        const taskId = actionEl.dataset.taskId;
+
+        switch (action) {
+          case 'hide-toast':
+            document.getElementById('praise-toast')?.classList.add('hidden');
+            break;
+          case 'prev-day':
+            state.selectedDate = shiftDateKey(state.selectedDate, -1);
+            state.calendarMonth = state.selectedDate.slice(0, 7);
+            saveState();
+            renderAll();
+            break;
+          case 'next-day':
+            state.selectedDate = shiftDateKey(state.selectedDate, 1);
+            state.calendarMonth = state.selectedDate.slice(0, 7);
+            saveState();
+            renderAll();
+            break;
+          case 'jump-today':
+            state.selectedDate = TODAY_KEY;
+            state.calendarMonth = TODAY_KEY.slice(0, 7);
+            saveState();
+            renderAll();
+            break;
+          case 'pet-owl':
+            handlePetOwl();
+            break;
+          case 'feed-owl':
+            handleFeedOwl();
+            break;
+          case 'start-inline-rename': {
+            const row = document.getElementById('owl-name-display-row');
+            const form = document.getElementById('inline-rename-form');
+            const inp = document.getElementById('inline-rename-input');
+            row?.classList.add('hidden');
+            form?.classList.remove('hidden');
+            if (inp) {
+              inp.value = state.owlName;
+              inp.focus();
+              inp.select();
+            }
+            break;
+          }
+          case 'cancel-inline-rename':
+            document.getElementById('inline-rename-form')?.classList.add('hidden');
+            document.getElementById('owl-name-display-row')?.classList.remove('hidden');
+            break;
+          case 'open-task-modal':
+            openTaskModal(null);
+            break;
+          case 'close-task-modal':
+            closeTaskModal();
+            break;
+          case 'toggle-task':
+            if (taskId) handleToggleTask(taskId);
+            break;
+          case 'edit-task': {
+            const found = state.tasks.find((t) => t.id === taskId);
+            if (found) openTaskModal(found);
+            break;
+          }
+          case 'delete-task':
+            if (taskId) handleDeleteTask(taskId);
+            break;
+          case 'toggle-completed-list':
+            state.showCompleted = !state.showCompleted;
+            saveState();
+            renderTasksSection();
+            break;
+          case 'toggle-deleted-panel':
+            state.showDeletedPanel = !state.showDeletedPanel;
+            saveState();
+            renderTasksSection();
+            break;
+          case 'toggle-hidden-deleted':
+            state.showHiddenDeletedItems = !state.showHiddenDeletedItems;
+            saveState();
+            renderTasksSection();
+            break;
+          case 'toggle-perm-deleted-panel':
+            state.showPermDeletedPanel = !state.showPermDeletedPanel;
+            saveState();
+            renderTasksSection();
+            break;
+          case 'toggle-deleted-visibility':
+            if (taskId) handleToggleDeletedVisibility(taskId);
+            break;
+          case 'restore-deleted-task':
+            if (taskId) handleRestoreDeletedTask(taskId);
+            break;
+          case 'purge-deleted-task':
+            if (taskId) handlePurgeDeletedTask(taskId);
+            break;
+          case 'restore-permanent-to-active':
+            if (taskId) handleRestorePermanentTask(taskId, 'active');
+            break;
+          case 'restore-permanent-to-archive':
+            if (taskId) handleRestorePermanentTask(taskId, 'archive');
+            break;
+          case 'erase-permanent-item':
+            if (taskId) handleErasePermanentItem(taskId);
+            break;
+          case 'close-tab-drawer':
+            closeTabDrawer();
+            break;
+          case 'select-calendar-day':
+            if (actionEl.dataset.date) {
+              state.selectedDate = actionEl.dataset.date;
+              saveState();
+              closeTabDrawer();
+              renderAll();
+            }
+            break;
+          case 'cal-prev-month': {
+            const [y, m] = state.calendarMonth.split('-').map(Number);
+            const dt = new Date(y, m - 2, 1);
+            state.calendarMonth = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+            renderTabDrawerContent('calendar');
+            break;
+          }
+          case 'cal-next-month': {
+            const [y, m] = state.calendarMonth.split('-').map(Number);
+            const dt = new Date(y, m, 1);
+            state.calendarMonth = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+            renderTabDrawerContent('calendar');
+            break;
+          }
+          case 'open-settings':
+            openSettingsModal();
+            break;
+          case 'close-settings':
+            closeSettingsModal();
+            break;
+          case 'edit-category': {
+            const cat = state.categories.find((c) => c.id === actionEl.dataset.catId);
+            if (!cat) break;
+            document.getElementById('edit-cat-id').value = cat.id;
+            document.getElementById('edit-cat-icon').value = cat.icon;
+            document.getElementById('edit-cat-name').value = cat.name;
+            document.getElementById('edit-cat-color').value = cat.colorKey;
+            document.getElementById('save-cat-btn').textContent = 'Сохранить категорию';
+            document.getElementById('cancel-cat-edit-btn')?.classList.remove('hidden');
+            break;
+          }
+          case 'delete-category': {
+            const catId = actionEl.dataset.catId;
+            state.categories = state.categories.filter((c) => c.id !== catId);
+            state.tasks.forEach((t) => {
+              if (t.categoryId === catId) t.categoryId = '';
+            });
+            saveState();
+            renderSettingsLists();
+            renderAll();
+            break;
+          }
+          case 'reset-category-form':
+            document.getElementById('edit-cat-id').value = '';
+            document.getElementById('edit-cat-icon').value = '🌿';
+            document.getElementById('edit-cat-name').value = '';
+            document.getElementById('edit-cat-color').value = 'sage';
+            document.getElementById('save-cat-btn').textContent = '+ Добавить категорию';
+            document.getElementById('cancel-cat-edit-btn')?.classList.add('hidden');
+            break;
+          case 'edit-rt': {
+            const rt = state.rewardTemplates.find((r) => r.id === actionEl.dataset.rtId);
+            if (!rt) break;
+            document.getElementById('edit-rt-id').value = rt.id;
+            document.getElementById('edit-rt-icon').value = rt.icon;
+            document.getElementById('edit-rt-title').value = rt.title;
+            document.getElementById('edit-rt-leaves').value = String(rt.leaves);
+            document.getElementById('edit-rt-snacks').value = String(rt.snacks);
+            document.getElementById('edit-rt-praise').value = rt.praise || '';
+            document.getElementById('save-rt-btn').textContent = 'Сохранить шаблон';
+            document.getElementById('cancel-rt-edit-btn')?.classList.remove('hidden');
+            break;
+          }
+          case 'delete-rt': {
+            const rtId = actionEl.dataset.rtId;
+            state.rewardTemplates = state.rewardTemplates.filter((r) => r.id !== rtId);
+            saveState();
+            renderSettingsLists();
+            break;
+          }
+          case 'reset-rt-form':
+            document.getElementById('edit-rt-id').value = '';
+            document.getElementById('edit-rt-icon').value = '☕';
+            document.getElementById('edit-rt-title').value = '';
+            document.getElementById('edit-rt-leaves').value = '2';
+            document.getElementById('edit-rt-snacks').value = '1';
+            document.getElementById('edit-rt-praise').value = '';
+            document.getElementById('save-rt-btn').textContent = '+ Добавить шаблон награды';
+            document.getElementById('cancel-rt-edit-btn')?.classList.add('hidden');
+            break;
+          case 'seed-sample-tasks':
+            seedSampleTasks(false);
+            break;
+          case 'seed-sample-categories':
+            seedSampleCategories(false);
+            break;
+          case 'seed-sample-rewards':
+            seedSampleRewards(false);
+            break;
+          case 'seed-all-samples':
+            seedSampleCategories(true);
+            seedSampleRewards(true);
+            seedSampleTasks(true);
+            showPraiseToast('Всё готово! 🌟', 'Добавлены категории, шаблоны наград и уютные дела.');
+            break;
+          case 'export-progress':
+            handleExportProgress();
+            break;
+          case 'confirm-full-reset':
+            handleFullResetStep();
+            break;
+        }
+      });
+
+      // Обработчики форм
+      document.getElementById('quick-add-form')?.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const input = document.getElementById('quick-task-input');
+        const text = input?.value.trim();
+        if (!text) return;
+
+        state.tasks.unshift({
+          id: `task-${Date.now()}`,
+          title: text.slice(0, 120),
+          date: state.selectedDate,
+          categoryId: '',
+          completed: false,
+          leavesReward: 1,
+          snacksReward: 1,
+          personalReward: '',
+          customPraise: '',
+        });
+
+        input.value = '';
+        state.speech = 'Отличное дело! Когда выполнишь, нажми на кружочек — я обязательно похвалю тебя!';
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('task-editor-form')?.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const id = document.getElementById('edit-task-id').value.trim();
+        const title = document.getElementById('edit-task-title').value.trim();
+        if (!title) return;
+
+        const dateVal = document.getElementById('edit-task-date').value || state.selectedDate;
+        const categoryId = document.getElementById('edit-task-category').value || '';
+        const leavesReward = Math.max(1, Math.min(20, Number(document.getElementById('edit-task-leaves').value) || 1));
+        const snacksReward = Math.max(0, Math.min(10, Number(document.getElementById('edit-task-snacks').value ?? 1)));
+        const personalReward = document.getElementById('edit-task-reward-text').value.trim().slice(0, 80);
+        const customPraise = document.getElementById('edit-task-praise').value.trim().slice(0, 110);
+
+        if (id) {
+          const existing = state.tasks.find((t) => t.id === id);
+          if (existing) {
+            existing.title = title.slice(0, 120);
+            existing.date = dateVal;
+            existing.categoryId = categoryId;
+            existing.leavesReward = leavesReward;
+            existing.snacksReward = snacksReward;
+            existing.personalReward = personalReward;
+            existing.customPraise = customPraise;
+          }
+        } else {
+          state.tasks.unshift({
+            id: `task-${Date.now()}`,
+            title: title.slice(0, 120),
+            date: dateVal,
+            categoryId,
+            completed: false,
+            leavesReward,
+            snacksReward,
+            personalReward,
+            customPraise,
+          });
+        }
+
+        state.selectedDate = dateVal;
+        saveState();
+        closeTaskModal();
+        renderAll();
+      });
+
+      document.getElementById('inline-rename-form')?.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const inp = document.getElementById('inline-rename-input');
+        const nextName = inp?.value.trim().slice(0, 24);
+        if (nextName) {
+          state.owlName = nextName;
+          state.speech = `Теперь меня зовут ${nextName}! Мне очень нравится это имя, спасибо, умница!`;
+          saveState();
+          renderHeaderAndOwl();
+        }
+        document.getElementById('inline-rename-form')?.classList.add('hidden');
+        document.getElementById('owl-name-display-row')?.classList.remove('hidden');
+      });
+
+      document.getElementById('settings-owl-form')?.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const inp = document.getElementById('settings-owl-name-input');
+        const nextName = inp?.value.trim().slice(0, 24);
+        if (!nextName) return;
+        state.owlName = nextName;
+        state.speech = `Ура! Теперь моё имя — ${nextName}!`;
+        saveState();
+        renderHeaderAndOwl();
+        showPraiseToast('Имя обновлено 🦉', `Теперь совушку зовут «${nextName}».`);
+      });
+
+      document.getElementById('category-form')?.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const id = document.getElementById('edit-cat-id').value.trim();
+        const icon = document.getElementById('edit-cat-icon').value.trim().slice(0, 4) || '🌿';
+        const name = document.getElementById('edit-cat-name').value.trim().slice(0, 32);
+        const colorKey = document.getElementById('edit-cat-color').value || 'sage';
+        if (!name) return;
+
+        if (id) {
+          const existing = state.categories.find((c) => c.id === id);
+          if (existing) {
+            existing.icon = icon;
+            existing.name = name;
+            existing.colorKey = colorKey;
+          }
+        } else {
+          state.categories.push({
+            id: `cat-${Date.now()}`,
+            icon,
+            name,
+            colorKey,
+          });
+        }
+
+        document.getElementById('edit-cat-id').value = '';
+        document.getElementById('edit-cat-name').value = '';
+        document.getElementById('save-cat-btn').textContent = '+ Добавить категорию';
+        document.getElementById('cancel-cat-edit-btn')?.classList.add('hidden');
+
+        saveState();
+        renderSettingsLists();
+        renderAll();
+      });
+
+      document.getElementById('reward-template-form')?.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const id = document.getElementById('edit-rt-id').value.trim();
+        const icon = document.getElementById('edit-rt-icon').value.trim().slice(0, 4) || '🎁';
+        const title = document.getElementById('edit-rt-title').value.trim().slice(0, 60);
+        const leaves = Math.max(1, Math.min(20, Number(document.getElementById('edit-rt-leaves').value) || 1));
+        const snacks = Math.max(0, Math.min(10, Number(document.getElementById('edit-rt-snacks').value ?? 1)));
+        const praise = document.getElementById('edit-rt-praise').value.trim().slice(0, 100);
+        if (!title) return;
+
+        if (id) {
+          const existing = state.rewardTemplates.find((r) => r.id === id);
+          if (existing) {
+            existing.icon = icon;
+            existing.title = title;
+            existing.leaves = leaves;
+            existing.snacks = snacks;
+            existing.praise = praise;
+          }
+        } else {
+          state.rewardTemplates.push({
+            id: `rt-${Date.now()}`,
+            icon,
+            title,
+            leaves,
+            snacks,
+            praise,
+          });
+        }
+
+        document.getElementById('edit-rt-id').value = '';
+        document.getElementById('edit-rt-title').value = '';
+        document.getElementById('edit-rt-praise').value = '';
+        document.getElementById('save-rt-btn').textContent = '+ Добавить шаблон награды';
+        document.getElementById('cancel-rt-edit-btn')?.classList.add('hidden');
+
+        saveState();
+        renderSettingsLists();
+      });
+
+      document.getElementById('import-progress-input')?.addEventListener('change', function (e) {
+        const file = e.target?.files?.[0];
+        if (file) handleImportFile(file);
+        e.target.value = '';
+      });
+
+      // Первичная безопасная отрисовка
+      try {
+        renderAll();
+      } catch (err) {
+        console.error('Initial render recovery:', err);
+        state = createCleanState();
+        saveState();
+        renderAll();
+      }
+    })();
+  </script>
+</body>
+</html>
